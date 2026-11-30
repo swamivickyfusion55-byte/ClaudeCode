@@ -1,0 +1,380 @@
+diff -ru -x source.zip Phoenix_APK_Builder_1.2.63_MergeRedo/README.md Phoenix_APK_Builder_1.2.64_RedoFaces/README.md
+--- Phoenix_APK_Builder_1.2.63_MergeRedo/README.md	2026-11-18 01:14:37.536266523 +0000
++++ Phoenix_APK_Builder_1.2.64_RedoFaces/README.md	2026-11-30 00:55:02.510030709 +0000
+@@ -8,10 +8,24 @@
+ pinned: false
+ ---
+ 
+-# Phoenix APK Builder 1.2.63 (a split is merged after Redo part)
++# Phoenix APK Builder 1.2.64 (Redo part keeps the faces)
+ 
+ Upload these six files: `Dockerfile`, `app.py`, `build.sh`, `gradle.properties`, `README.md`, `source.zip`. The page title must
+-say Phoenix Mobile 1.2.63. versionCode is **183**.
++say Phoenix Mobile 1.2.64. versionCode is **184**.
++
++**1.2.64 - Redo part without putting the faces in again:**
++- **A split keeps the faces it was sent with** (and the Detect pictures), copied into the app's own storage when its first part
++  starts. **Redo part uses them** - the same faces as every other part of the video - so the slots can be empty (after the app
++  was closed, or other faces were put in since). Only a split started with an older version still asks for the faces.
++- **A part the Space lost when it restarted is run again by itself**, once, about 20 s after the Space answered again ("Running
++  this part again"). A second loss of the same part shows Lost with Redo part, as before.
++- **A Missing part whose file is back counts again:** Refresh and Merge parts look for it (where it was, or by its name anywhere
++  in the phone's videos) and turn the card back to Done. In 1.2.63 nothing looked again once a card was Missing.
++- **Lost and Missing cards have Delete**; a Lost card no longer offers Resume (its job is gone from the Space).
++- Kept faces are removed with Clear all, and after 30 days.
++- Everything else as 1.2.63.
++
++## 1.2.63 (a split is merged after Redo part)
+ 
+ **1.2.63 - after Redo part, the split is merged:**
+ - **History keeps every part of a video not merged yet.** It kept the newest 50 entries only: the first parts of a split
+diff -ru -x source.zip Phoenix_APK_Builder_1.2.63_MergeRedo/app.py Phoenix_APK_Builder_1.2.64_RedoFaces/app.py
+--- Phoenix_APK_Builder_1.2.63_MergeRedo/app.py	2026-11-18 01:14:44.698294364 +0000
++++ Phoenix_APK_Builder_1.2.64_RedoFaces/app.py	2026-11-30 00:52:24.324617716 +0000
+@@ -10,7 +10,7 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.63"
++VER = "1.2.64"
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+ INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
+@@ -105,7 +105,7 @@
+ 
+     started = time.time()
+     header = [
+-        "=== Phoenix Mobile 1.2.63 build ===",
++        "=== Phoenix Mobile 1.2.64 build ===",
+         _env_report(),
+         "",
+         "=== Launching build.sh ===",
+@@ -162,7 +162,7 @@
+     if apk_out is None:
+         yield (
+             log,
+-            "**Build reported success but PhnxMobile-1.2.63-debug.apk was not produced.** "
++            "**Build reported success but PhnxMobile-1.2.64-debug.apk was not produced.** "
+             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
+             None,
+             None,
+@@ -185,10 +185,10 @@
+             info = fh.read().strip()
+     except OSError:
+         pass
+-    if info and ("1.2.63" not in info or "versionCode 183" not in info):
++    if info and ("1.2.64" not in info or "versionCode 184" not in info):
+         yield (
+             log,
+-            "**Not offering this file.** It is not versionCode 183 (1.2.63). "
++            "**Not offering this file.** It is not versionCode 184 (1.2.64). "
+             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
+             + info + "\n```",
+             None,
+@@ -297,12 +297,12 @@
+     yield "\n".join(lines)
+ 
+ 
+-with gr.Blocks(title="Phoenix Mobile 1.2.63 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
++with gr.Blocks(title="Phoenix Mobile 1.2.64 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.63</h1>"
+-        "<p>versionCode 183. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
++        "<div id='phx-head'><h1>Phoenix Mobile 1.2.64</h1>"
++        "<p>versionCode 184. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
+         "Tap draws a free shape on the dark patch, at most 4 square inches. "
+-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.63-debug.apk</a>.</p></div>"
++        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.64-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
+@@ -380,7 +380,7 @@
+     def phoenix_apk(request: Request):
+         path = _official_apk()
+         if path is None:
+-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.63-debug.apk yet. Press Build APK first.")
++            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.64-debug.apk yet. Press Build APK first.")
+         size = os.path.getsize(path)
+         name = os.path.basename(path)
+         common = {
+diff -ru -x source.zip Phoenix_APK_Builder_1.2.63_MergeRedo/build.sh Phoenix_APK_Builder_1.2.64_RedoFaces/build.sh
+--- Phoenix_APK_Builder_1.2.63_MergeRedo/build.sh	2026-11-18 01:12:45.688970224 +0000
++++ Phoenix_APK_Builder_1.2.64_RedoFaces/build.sh	2026-11-30 00:52:24.322985087 +0000
+@@ -5,7 +5,7 @@
+ cd "$ROOT/source"
+ # The file name follows the app version, so the page and the APK cannot disagree.
+ VER="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+-VER="${VER:-1.2.63}"
++VER="${VER:-1.2.64}"
+ 
+ echo "=== Phoenix v$VER static release audit ==="
+ python3 -u tools/audit/m3_audit.py .
+diff -ru -x source.zip Phoenix_APK_Builder_1.2.63_MergeRedo/src/CHANGELOG.md Phoenix_APK_Builder_1.2.64_RedoFaces/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.63_MergeRedo/src/CHANGELOG.md	2026-11-18 01:14:37.534709818 +0000
++++ Phoenix_APK_Builder_1.2.64_RedoFaces/src/CHANGELOG.md	2026-11-30 00:55:02.510924540 +0000
+@@ -1,3 +1,24 @@
++# v1.2.64 - Redo part keeps the faces; a part the Space lost is run again
++
++- **Asked:** "The Space restarted and lost job ... Tap Redo part" - "could you configure it such that, if anything happens, the
++  redo may work, without having to paste the photos".
++- **Cause (1.2.63, PhoenixViewModel.kt):** `redoSplitPart` sent the faces in the slots at that moment; with the slots empty (the
++  app had been closed, the faces are not kept across a restart) it stopped with "Put the same replacement faces in the slots".
++- **Changes:**
++  - `startRemote` takes the faces and Detect pictures to send (`facesIn`, `refsIn`); a split's first part copies the faces and
++    Detect pictures into `files/split_faces/<group>/` (once per split, under a lock: the parts start together).
++  - `redoSplitPart` sends the split's kept faces (the same as every other part) and falls back to the slots only when none were
++    kept (a split from 1.2.63 or older).
++  - A part the Space answers "not found" for 12 times (it restarted and lost the job) is redone by itself once, 20 s later;
++    a second loss of the same part shows Lost with Redo part as before.
++  - Refresh: a Missing part whose file can be opened again, or is found by its name in the phone's videos, is Done again
++    (1.2.63 only marked it). Merge parts first looks again for every Missing part, then merges or says what it waits for.
++  - History: Lost and Missing cards have Delete; Resume is not offered on a Lost card.
++  - Clear all removes the kept faces; kept faces older than 30 days are removed at start.
++- **Checked here:** every source compiled with the Kotlin 2.0.21 compiler against 1.2.63's: no new error other than the ones that
++  follow from Android types the sandbox has no definitions for (the same kind 1.2.63 has).
++- **Not checked here:** a Gradle / Android build and the app on a phone (the APK Builder is the real build).
++
+ # v1.2.63 - a split is merged after Redo part
+ 
+ - **Asked:** "when the video processing stops, stating it is not visible, and you redo it, after redo the merge doesn't happen".
+diff -ru -x source.zip Phoenix_APK_Builder_1.2.63_MergeRedo/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.63_MergeRedo/src/app/build.gradle.kts	2026-11-18 01:12:45.686842473 +0000
++++ Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/build.gradle.kts	2026-11-30 00:52:24.321156209 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 183
+-        versionName = "1.2.63"
++        versionCode = 184
++        versionName = "1.2.64"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ru -x source.zip Phoenix_APK_Builder_1.2.63_MergeRedo/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.63_MergeRedo/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-11-18 01:10:41.833038828 +0000
++++ Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-11-30 00:53:10.092099080 +0000
+@@ -1773,8 +1773,12 @@
+                             fontSize = 10.5.sp
+                         )
+                         Row(verticalAlignment = Alignment.CenterVertically) {
+-                            val showResume = !item.remoteJobId.isNullOrBlank() && !done && item.uri.isNullOrBlank() && item.status != "Replaced"
++                            // 1.2.64: a Lost job is gone from its Space - Resume cannot bring it back
++                            val showResume = !item.remoteJobId.isNullOrBlank() && !done && item.uri.isNullOrBlank() &&
++                                item.status !in setOf("Replaced", "Lost", "Missing")
+                             val showRedo = item.partCount > 1 && !item.groupId.isNullOrBlank() && item.status !in setOf("Done", "Replaced")
++                            // 1.2.64: a Lost or Missing card can be removed (it had only Redo part)
++                            val showDelete = item.status in setOf("Lost", "Missing")
+                             when {
+                                 showResume || showRedo -> {
+                                     if (showResume) {
+@@ -1787,6 +1791,11 @@
+                                             Text("Redo part", color = Burgundy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                         }
+                                     }
++                                    if (showDelete) {
++                                        TextButton({ vm.removeHistory(item.id) }) {
++                                            Text("Delete", color = Muted, fontSize = 12.sp)
++                                        }
++                                    }
+                                 }
+                                 item.status !in setOf("Done", "Failed", "Monitoring stopped", "Replaced") && item.remoteJobId != null ->
+                                     TextButton({ vm.cancelJob(item.id) }) {
+diff -ru -x source.zip Phoenix_APK_Builder_1.2.63_MergeRedo/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.63_MergeRedo/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-11-18 01:12:45.682052426 +0000
++++ Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-11-30 00:54:38.720511823 +0000
+@@ -2254,6 +2254,21 @@
+     }
+ 
+     fun mergeSplitGroup(groupId: String? = mergeableGroupId()) {
++        if (groupId == null && history.any { it.status == "Missing" }) {
++            // 1.2.64: parts put back in place (or moved) are found again before saying what the merge waits for
++            viewModelScope.launch(guard + Dispatchers.IO) {
++                history.filter { it.status == "Missing" }.mapNotNull { it.groupId }.distinct().forEach { runCatching { checkPartFiles(it) } }
++                val g = mergeableGroupId()
++                withContext(Dispatchers.Main) { if (g != null) mergeSplitGroup(g) else mergeSplitGroupReport() }
++            }
++            return
++        }
++        mergeSplitGroupInner(groupId)
++    }
++
++    private fun mergeSplitGroupReport() = mergeSplitGroupInner(null)
++
++    private fun mergeSplitGroupInner(groupId: String?) {
+         val gid = groupId ?: run {
+             // say what is missing in the newest split that is not merged yet
+             val open = history.mapNotNull { it.groupId }.distinct().map { SplitLogic.plan(splitParts(), it) }
+@@ -2331,7 +2346,9 @@
+         durationSec: Int = options.durationSec,
+         origUri: String? = null,
+         origStartPct: Int = -1,
+-        origEndPct: Int = -1
++        origEndPct: Int = -1,
++        facesIn: List<Uri?>? = null,          // 1.2.64: the faces a split was sent with (Redo part), instead of the slots
++        refsIn: List<Uri?>? = null
+     ) {
+         val targetSpace = space
+         if (targetSpace.spaceUrl.isBlank()) { status = "Configure the selected Phoenix Space first"; return }
+@@ -2340,8 +2357,9 @@
+             return
+         }
+         if (parallelJobs.size >= MAX_SPACES) { status = "All $MAX_SPACES Phoenix jobs are already active"; return }
+-        val faces = listOf(face1, face2, face3, face4)
++        val faces = facesIn ?: listOf(face1, face2, face3, face4)
+         if (faces.all { it == null }) { status = "Select or capture at least one replacement face"; return }
++        val refsUse = refsIn ?: targetRefs.toList()
+         val localId = "JOB-${UUID.randomUUID()}"
+         val created = System.currentTimeMillis()
+         latestJobLocalId = localId
+@@ -2352,6 +2370,8 @@
+         val controlJob = Job()
+         parallelJobs[localId] = controlJob
+         val job = viewModelScope.launch(guard + controlJob + Dispatchers.IO) {
++            // 1.2.64: a split keeps the faces it was sent with, so a part can be redone later without filling the slots again
++            if (groupId != null && partCount > 1 && facesIn == null) runCatching { snapshotGroupFaces(groupId, faces, refsUse) }
+             try {
+             var wakeTries = 0
+             var stallTries = 0
+@@ -2421,7 +2441,7 @@
+                 }
+                 faceJobs.awaitAll()
+                 val uploadedRefs = arrayOfNulls<String>(4)
+-                val refJobs = targetRefs.mapIndexedNotNull { i, refUri ->
++                val refJobs = refsUse.mapIndexedNotNull { i, refUri ->
+                     refUri?.let { uriRef ->
+                         async(Dispatchers.IO) {
+                             val mimeRef = getApplication<Application>().contentResolver.getType(uriRef) ?: "image/jpeg"
+@@ -2576,7 +2596,17 @@
+                     // 1.2.57: the Space answers, but has no such job - after a restart that kept nothing. Waiting
+                     // forever helped nobody: after about 3 minutes the card says so and points at Redo part.
+                     if (notFound >= 12) {
+-                        val part = history.find { it.id == localId }?.let { it.partCount > 1 } == true
++                        val lostItem = history.find { it.id == localId }
++                        val part = lostItem?.let { it.partCount > 1 } == true
++                        // 1.2.64: the Space answered (it is up again), so the part is run again by itself - once
++                        val autoKey = lostItem?.let { "${it.groupId}#${it.partIndex}" }
++                        if (lostItem != null && part && autoKey != null &&
++                            (autoRedone.merge(autoKey, 1) { a, b -> a + b } ?: 1) <= 1) {
++                            updateHistory(localId, status = "Lost", eta = "The Space restarted and lost job $jobId. Running this part again…")
++                            status = "Job $jobId was lost when the Space restarted. Part ${lostItem.partIndex + 1} is run again."
++                            viewModelScope.launch { delay(20_000L); redoSplitPart(localId) }
++                            return
++                        }
+                         updateHistory(
+                             localId,
+                             status = "Lost",
+@@ -2874,6 +2904,7 @@
+         val cb = object : ConnectivityManager.NetworkCallback() {
+             override fun onAvailable(network: Network) {
+                 runCatching { resumeTrackedJobs() }
++            runCatching { pruneGroupFaces() }                     // 1.2.64
+             }
+         }
+         val req = NetworkRequest.Builder()
+@@ -3177,7 +3208,7 @@
+         }
+     }
+ 
+-    fun clearHistory() { history.forEach { it.uri?.let { u -> runCatching { getApplication<Application>().contentResolver.delete(Uri.parse(u), null, null) } } }; synchronized(historyLock) { history = emptyList(); persistHistory() }; status = "History cleared" }
++    fun clearHistory() { runCatching { File(getApplication<Application>().filesDir, "split_faces").deleteRecursively() }; history.forEach { it.uri?.let { u -> runCatching { getApplication<Application>().contentResolver.delete(Uri.parse(u), null, null) } } }; synchronized(historyLock) { history = emptyList(); persistHistory() }; status = "History cleared" }
+     fun refreshHistory() {
+         synchronized(historyLock) { history = loadHistory() }
+         cleanupHistoryMetadata()
+@@ -3214,7 +3245,9 @@
+             status = "Part ${item.partIndex + 1} is already running again - see its newer card."
+             return
+         }
+-        if (listOf(face1, face2, face3, face4).all { it == null }) {
++        // 1.2.64: the faces this split was sent with are used (the same for every part); the slots only when none were kept
++        val kept = item.groupId?.let { runCatching { groupFaces(it) }.getOrNull() }
++        if (kept == null && listOf(face1, face2, face3, face4).all { it == null }) {
+             status = "Put the same replacement faces in the slots, then tap Redo part."
+             updateHistory(localId, eta = "Put the same replacement faces in the slots, then tap Redo part")
+             return
+@@ -3288,12 +3321,56 @@
+                 durationSec = secs,
+                 origUri = from?.first?.toString() ?: item.origUri,
+                 origStartPct = from?.second ?: item.origStartPct,
+-                origEndPct = from?.third ?: item.origEndPct
++                origEndPct = from?.third ?: item.origEndPct,
++                facesIn = kept?.first,
++                refsIn = kept?.second
+             )
+             status = "Part $n of ${item.partCount} started again. Parts that already finished are kept."
+         }
+     }
+ 
++    // ---- 1.2.64: the faces of a split, kept with it --------------------------------------------------------------------
++    private val groupFacesLock = Any()
++    private fun groupDir(gid: String) =
++        File(getApplication<Application>().filesDir, "split_faces/" + gid.replace(Regex("[^A-Za-z0-9_-]"), "_"))
++
++    private fun copyUriTo(uri: Uri, dest: File): Boolean = runCatching {
++        val ok = getApplication<Application>().contentResolver.openInputStream(uri)?.use { i ->
++            dest.outputStream().use { o -> i.copyTo(o) }; true
++        } ?: false
++        ok && dest.length() > 0L
++    }.getOrDefault(false)
++
++    /** Copies the faces and Detect pictures a split is sent with into the app's own storage (once per split). */
++    private fun snapshotGroupFaces(gid: String, faces: List<Uri?>, refs: List<Uri?>) = synchronized(groupFacesLock) {
++        val dir = groupDir(gid)
++        if (File(dir, "faces.ok").isFile) return@synchronized
++        dir.mkdirs()
++        faces.take(4).forEachIndexed { i, u -> File(dir, "face_${i + 1}.jpg").let { f -> f.delete(); if (u != null && !copyUriTo(u, f)) f.delete() } }
++        refs.take(4).forEachIndexed { i, u -> File(dir, "ref_${i + 1}.jpg").let { f -> f.delete(); if (u != null && !copyUriTo(u, f)) f.delete() } }
++        if ((1..4).any { File(dir, "face_$it.jpg").isFile }) File(dir, "faces.ok").writeText(System.currentTimeMillis().toString())
++    }
++
++    /** The faces (slot 1-4) and Detect pictures kept for split [gid], or null when none were kept. */
++    private fun groupFaces(gid: String): Pair<List<Uri?>, List<Uri?>>? {
++        val dir = groupDir(gid)
++        if (!File(dir, "faces.ok").isFile) return null
++        val f = (1..4).map { i -> File(dir, "face_$i.jpg").takeIf { it.isFile && it.length() > 0L }?.let { Uri.fromFile(it) } }
++        if (f.all { it == null }) return null
++        val r = (1..4).map { i -> File(dir, "ref_$i.jpg").takeIf { it.isFile && it.length() > 0L }?.let { Uri.fromFile(it) } }
++        return f to r
++    }
++
++    /** Faces kept for splits older than 30 days are removed (History rarely keeps a split that long). */
++    private fun pruneGroupFaces() = runCatching {
++        val root = File(getApplication<Application>().filesDir, "split_faces")
++        val old = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
++        root.listFiles()?.filter { it.isDirectory && it.lastModified() < old }?.forEach { it.deleteRecursively() }
++    }
++
++    /** 1.2.64: a part the Space lost (it restarted) is run again by itself, once per part, with the split's own faces. */
++    private val autoRedone = java.util.concurrent.ConcurrentHashMap<String, Int>()
++
+     private fun resolvePartFile(item: HistoryItem): File? {
+         val named = item.sourcePath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+         if (named != null) return named
+@@ -3396,11 +3473,23 @@
+             val parts = splitParts()
+             val open = history.mapNotNull { it.groupId }.distinct().filter { g -> SplitLogic.plan(parts, g).let { it.count >= 2 && !it.merged } }.toSet()
+             history = history.mapNotNull { h ->
++                val u = h.uri
+                 when {
+-                    h.uri == null || readable(h.uri) -> h
+-                    h.kind == "Video" && h.groupId != null && h.groupId in open ->
+-                        h.copy(status = "Missing", eta = "File moved or deleted - put it back in Movies/Phoenix, or tap Redo part")
+-                    else -> null
++                    u == null -> h
++                    // 1.2.64: a part marked Missing whose file is back counts as finished again
++                    readable(u) -> if (h.status == "Missing") h.copy(status = "Done", eta = "Done") else h
++                    else -> {
++                        // 1.2.64: a moved file is found again by its name (anywhere in the phone's videos)
++                        val found = h.name.takeIf { it.endsWith(".mp4") }
++                            ?.let { n -> runCatching { existingVideoUri(n) }.getOrNull()?.toString() }?.takeIf { readable(it) }
++                        when {
++                            found != null -> h.copy(uri = found, status = if (h.status == "Missing") "Done" else h.status,
++                                eta = if (h.status == "Missing") "Done" else h.eta)
++                            h.kind == "Video" && h.groupId != null && h.groupId in open ->
++                                h.copy(status = "Missing", eta = "File moved or deleted - put it back in Movies/Phoenix, or tap Redo part")
++                            else -> null
++                        }
++                    }
+                 }
+             }
+             persistHistory()
