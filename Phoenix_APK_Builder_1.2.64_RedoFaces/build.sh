@@ -43,6 +43,19 @@ rm -rf app/build/outputs/apk app/build/intermediates/apk app/build/intermediates
        app/build/intermediates/incremental/debug/packageDebug 2>/dev/null || true
 df -h "$ROOT" 2>/dev/null | tail -n 1 | awk '{print "Disk: " $4 " free of " $2}' || true
 
+# A Kotlin compile daemon left over from an earlier build (page reloaded, build stopped half way) keeps the Kotlin
+# incremental caches open; the next build then fails in compileDebugKotlin with "Storage ... is already registered" /
+# "Could not delete .../caches-jvm" / "Detected multiple Kotlin daemon sessions" - nothing to do with the code.
+stop_kotlin_daemons() {
+    if command -v pkill >/dev/null 2>&1; then
+        pkill -f KotlinCompileDaemon 2>/dev/null || true
+    else
+        for p in $(ps -eo pid,args 2>/dev/null | awk '/KotlinCompileDaemon/ && !/awk/ {print $1}'); do kill "$p" 2>/dev/null || true; done
+    fi
+    sleep 2
+}
+stop_kotlin_daemons
+
 echo
 echo "=== Gradle incremental build ==="
 # --console=plain keeps the streamed log readable (no ANSI progress redraws).
@@ -50,8 +63,12 @@ if ! gradle --no-daemon --stacktrace --console=plain --build-cache --no-configur
     echo
     echo "=== The build failed. Retrying once from a clean tree (no build cache) ==="
     # Anything a cut-off earlier build left behind - outputs, intermediates, cached task results - goes.
+    # The Kotlin compiler runs inside this build (no separate daemon) and without incremental caches: nothing left over
+    # from the failed attempt can hold them.
+    stop_kotlin_daemons
     rm -rf app/build build .gradle "${GRADLE_USER_HOME:-$ROOT/.gradle}/caches/build-cache-1" 2>/dev/null || true
-    gradle --no-daemon --stacktrace --console=plain --no-build-cache --no-configuration-cache --max-workers=2 assembleDebug
+    gradle --no-daemon --stacktrace --console=plain --no-build-cache --no-configuration-cache --max-workers=2 \
+        -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false assembleDebug
 fi
 
 echo
