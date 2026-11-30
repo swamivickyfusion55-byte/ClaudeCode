@@ -1,0 +1,570 @@
+diff -ruN -x __pycache__ v11.2.214_CleanBite/SDOS-215_Upright.md v11.2.215_Upright/SDOS-215_Upright.md
+--- v11.2.214_CleanBite/SDOS-215_Upright.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.215_Upright/SDOS-215_Upright.md	2026-11-30 03:10:20.909352887 +0000
+@@ -0,0 +1,210 @@
++# SDOS-215 — Upright: faces lying on their side are swapped steadily; kissing faces keep their replacement
++
++**Pack:** v11.2.215, built on v11.2.214. Engine `aequus-1.2.215-upright`.
++
++**Asked:** "when face is sideways, like lying down on side, a bit flicker is there", "on smooches, face kept coming back and forth
++between original and replacement", and "on few side poses, like lying down, where part of the face is visible, the swap doesn't
++happen". (Also asked: "Redo may work without having to paste the photos". That is in the app, 1.2.64, not in this pack.)
++
++I did not look at any footage. The test media are **synthetic** renders of the public "Lee Perry-Smith" head scan (CC BY 3.0):
++- `make_turn.py rollbase=90`: a head **lying on its side** (turned 90 deg in the picture), looking at the camera (`lie_front`,
++  turning 0-35 deg) or turned away from it (`lie_side`, 40-80 deg).
++- `make_kiss3d.py`: **two heads kissing in profile**. They come together, press and tilt opposite ways, turn a little on and off
++  the camera, and part. The head in front is shaded warmer so the two can be told apart. Two clips: faces at about 57-77 deg
++  (`k3d_74`) and 63-87 deg (`k3d_80`).
++
++Each clip has a phone-quality copy (noise, blur, lossy H.264), and every frame's true pose, 5 points and visible face are known.
++All job numbers come from **the whole job at Ultra**, 11.2.214 against 11.2.215. Speed shortcuts are untouched. Both changes are
++quality fixes and apply to every tier.
++
++---
++
++## 1. Lying on the side: flicker, and the swap not happening
++
++### 1.1 What was wrong
++
++insightface's detector finds a face lying on its side. But its **5 points** and the **106-point outline** are made for upright
++faces. The 106-point model cuts a box around the face and never turns it. On such a face:
++
++| clip (11.2.214, the job's own detection) | 5 points off (eye distances, mean) | outline overlap with the true face (IoU) | turn read vs true (deg, mean error) |
++|---|---|---|---|
++| lying, looking at the camera | 0.30 | 0.45 | 6.1 |
++| the same, phone quality | 0.24 | 0.44 | 7.5 |
++| lying, turned 40-80 deg away | **1.57** | **0.39** | **23.1** |
++| the same, phone quality | **2.14** | **0.33** | **33.8** |
++
++(`upright_probe_214_215.txt`, every 5th frame.) What this does:
++- **Flicker.** The swap is aligned by the 5 points. When those points jump by a large fraction of an eye distance from one
++  detection to the next, the pasted face jumps with them.
++- **The swap doesn't happen.** The 3D-landmark model of 11.2.213 reads a lying, turned face as turned *past profile*: its turn at
++  71-86 deg where the truth is 59-70, its nod and tilt wild. The turned-away rule (SDOS-213) then gives the person their own face
++  back. On top of that, the 5 points are often rejected by the landmark gate (`kps_rejected` 94 of 97 detections on `lie_side`).
++
++### 1.2 The change
++
++When a face's 5 points say it is turned **40 deg or more in the picture** (or its box is clearly wider than tall), the engine:
++1. cuts a square around the face (at most 640 px; a 4K frame costs no more);
++2. turns it upright and finds the face again there;
++3. reads its 5 points, its 106-point outline and its attributes on that upright picture, and turns them back into the frame;
++4. reads the head's turn (3D model) on the same upright picture.
++
++The face's box and detection score stay as found. Which way is "up" is tried on the detector at 320 px (the turn suggested by the
++5 points, and +-90 deg). The face is then read once on the detector's full 640 px input; those are the points the swap is
++aligned by. Upright faces, and faces tilted less than 40 deg, take exactly the old path (§3).
++
++### 1.3 Results
++
++| clip | 5 points off: 214 → 215 | outline IoU: 214 → 215 | turn error (deg): 214 → 215 |
++|---|---|---|---|
++| lying, looking at the camera | 0.30 → **0.04** | 0.45 → **0.77** | 6.1 → **4.1** |
++| the same, phone quality | 0.24 → **0.04** | 0.44 → **0.77** | 7.5 → **3.5** |
++| lying, turned 40-80 deg | 1.57 → **0.22** | 0.39 → **0.67** | 23.1 → **6.0** |
++| the same, phone quality | 2.14 → **0.20** | 0.33 → **0.67** | 33.8 → **5.6** |
++
++The whole job at Ultra (`turn_change.py`): the share of the visible face the swap changed, by the head's true turn, and the
++frame-to-frame jumps of that share (a swap switching on and off, or jumping):
++
++| `lie_side` (lying, turned away) | 11.2.214 | 11.2.215 |
++|---|---|---|
++| 40-45 deg | 0.12 | **0.29** |
++| 45-60 deg | 0.07 | **0.28** |
++| 60-70 deg | 0.04 | **0.25** |
++| 70-76 deg | 0.06 | **0.19** |
++| 76-85 deg | 0.08-0.10 | 0.00-0.03 (the turned-away rule of SDOS-213, as designed: read 78 deg or more) |
++| jumps over 0.15 between frames | 3 (largest 0.34) | **0** (largest 0.03) |
++
++Phone quality (`lie_sidedeg`): 45-60 deg 0.13 → **0.25**, 60-70 deg 0.12 → **0.22**, 70-76 deg 0.07 → **0.16**; jumps over 0.15
++4 (largest 0.41) → **0** (largest 0.03). All the job tables are in `lying_job_214_215.txt` (run on the final files).
++
++| `lie_front` (lying, looking at the camera) | 11.2.214 | 11.2.215 |
++|---|---|---|
++| share changed | 0.30 | 0.33 |
++| jumps over 0.15 between frames | 2 (largest 0.40) | **0** (largest 0.01) |
++
++The landmark gate rejected the 5 points on 48 detections out of 97, against 94 before (`lie_side`). On `lie_front` it rejected 0, against 23.
++
++### 1.4 Cost
++
++Faces lying on their side cost more to detect: about **2.1x** per detection (`cost_probe.py`, one core: 786 → 1647 ms per frame).
++Upright faces cost nothing more: none of them was looked at on the bar clips, the kiss clips or the earlier contact clips
++(`wide_probe.py`; upright and kissing face boxes are 0.6-0.75 wide per unit height, lying ones 1.6-2.0). A first version
++detected at full size for every turn tried and cost 3.1x. Comparing the turns at 320 px left the accuracy unchanged
++(0.22 against 0.23 eye distances, IoU 0.67 both, turn error 6.0 both).
++
++---
++
++## 2. Kissing: the face going back and forth between original and replacement
++
++### 2.1 What was wrong
++
++The turned-away rule of 11.2.213 gives a head back its own face when the 3D-landmark model reads it turned **78 deg or more**
++(fully at 86). The reason: past that turn, the swap draws the replacement at the wrong angle. On the synthetic profile kisses of
++SDOS-213 the faces read 72-76, just under the threshold. On the kissing heads of this pack, the model reads each face
++**8-15 deg more turned than it is**. The other face hides the far side of the face and the nose, and the model fills them in as
++turned further away:
++
++| `k3d_74` | true turn | read | readings 78 deg or more |
++|---|---|---|---|
++| face behind | 57-71 | 67-85 (median 77) | 60 of 145 frames |
++| face in front | 67-81 | 71-86 (median 77) | 43 of 106 |
++
++| `k3d_80` | true turn | read | readings 78 deg or more |
++|---|---|---|---|
++| face behind | 63-77 | 72-86 (median 81) | 115 of 140 |
++| face in front | 73-87 | 77-90 (median 83) | 110 of 118 |
++
++(`kiss_turn_readings_214_yaw74.txt`, `_yaw80.txt`, every frame.) The readings go up and down with the kiss, so the replacement
++faded out and came back again and again. That matches "back and forth between original and replacement". In the whole job,
++11.2.214 gave the replacement away on **295 of 300 face-frames** of `k3d_80` (51 entirely, 244 in part) and **195** of `k3d_74`.
++
++### 2.2 The change
++
++The turned-away rule **stands aside for a face touching another face**: the boxes overlap, or the centres are less than 1.25
++face sizes apart. This is the tracker's own contact test, now checked per face. It keeps standing aside for **0.5 s after the
++faces part**, so a brief gap does not switch it on and off. Everything else about the rule is unchanged: a head alone, turning
++away, still gets its own face back as in SDOS-213.
++
++### 2.3 Results (whole job, Ultra)
++
++| | 11.2.214 | 11.2.215 |
++|---|---|---|
++| `k3d_80`: face-frames where the replacement was given away (fully / partly) | 51 / 244 | **0 / 0** |
++| `k3d_74`: the same | 6 / 189 | **0 / 5** (the moment the faces part) |
++| `k3d_80`, face in front: frames where the swap changed under half its usual share (the original showing) | 94 of 150 | **30** |
++| `k3d_80`, face behind: the same | 83 of 150 | **12** |
++| `k3d_74`, face in front | 73 of 150 | **49** |
++| `k3d_74`, face behind | 71 of 150 | **39** |
++
++(`kiss_change.txt`.) `sheet_kiss_yaw80_input_214_215.jpg` shows input / 11.2.214 / 11.2.215 at frames 40, 70, 85 and 100. In
++11.2.214 the face in front goes back to the original (closed eyes, stubble) at 70, 85 and 100. In 11.2.215 it keeps the
++replacement on all four frames. The face in front was painted on 133 frames against 82 (`mask_dump`); the face behind is painted as before (on
++162 frames, 55 % of its visible area: the face in front covers the rest).
++
++### 2.4 What this gives up
++
++A kissing face really turned beyond about 80 deg now keeps its replacement, as it did in 11.2.212 and before. The wrong-angle
++drawing of SDOS-213 can show on it. In a kiss, that side of the face is mostly behind the other face. A face turned that far
++away while **not** touching anyone is handled as in 11.2.213.
++
++---
++
++## 3. Unchanged
++
++- **Faces neither lying nor in contact:** on the bar-free clip, 11.2.214 and 11.2.215 run today give **identical** output
++  (`same.py`: 0 of 30 frames differ). Against a 11.2.214 output made on Nov 19 in another run, both differ by 0.6-0.8 grey levels
++  over the whole picture. That is run-to-run noise, not this change. The job logs of the two runs match line for line, timings
++  aside. On the bar clip with chocolate, the turned-away rule and the upright path never ran: 0 turns read, 0 faces looked at.
++- **Earlier contact clips** (smooch, kiss with Detect pictures, phone quality), 11.2.214 against 11.2.215: §3.1.
++
++### 3.1 Earlier contact clips
++
++| clip (phone quality, Ultra) | 11.2.214 against 11.2.215 |
++|---|---|
++| two people kissing, frontal photos (`smoochdeg`) | **identical** (0 of 120 frames differ) |
++| kiss with Detect pictures and genders (`mw_kissbdeg`) | **identical** (0 of 120 frames differ) |
++
++In these older clips the turn rule never fired (0 given back) and no face was looked at upright, so nothing changes.
++
++---
++
++## 4. Tests
++
++- `unit215.py`: 26 checks, all passed.
++  - Stand-in models: the turn in the picture from the 5 points; the upright cut (60, 90, -90, 135, 180 deg come out upright and
++    centred, at most 640 px); which faces are looked at and which are left as they are; turns compared at 320 and read at full
++    size; a detector without an input size; failures never reaching the job; touching faces; the contact switch.
++  - The real detector, 106-point and 3D models on the phone-quality lying head: 5 points 0.14 eye distances on average (0.33
++    worst), turn within 6.8 deg on average (8.9 worst).
++- Every earlier suite on the 11.2.215 files (`units215.sh`, `unit_suites.txt`): all passed, except the one check of `unit214.py`
++  that the version string is "v11.2.214" (it is now v11.2.215).
++
++## 5. Limits
++
++- Real footage is not tested here. The heads are a scan without hair or real skin, and a real lying face can be partly in a
++  pillow or under hair. Whether your clips behave like these renders can only be seen on your clips.
++- **A second cause, found and not fixed in this pack.** On the phone-quality kiss with frontal photos (`mw_kissbdeg`), the face
++  behind is about 40 % visible. On 6 frames (57-60, 71, 74) its replacement drops to about half: the swap changes 0.16-0.19 of
++  its visible face against 0.33-0.40 around them. The detector finds it 25-44 px off, as usual for a covered face. But the hold
++  that follows a covered face by its visible part (11.2.211, `_HH`) puts it **about 60 px further left**, with the same size, for
++  4 frames at a time, and the paint misses part of the face. It is the same in 11.2.214. On the clean clip it happens on 2 frames
++  (11.2.211 and 11.2.212 alike). Changing that hold needs its own round of contact tests. It is the next thing to fix if a real
++  kiss still flips on the face behind.
++- The kiss renders show the main cause of the back and forth, the one this pack fixes. If a real clip still flips, the job log says
++  why: the `TURN` line (given back / kept for contact), the `GENDER` line (refused as the other gender, SDOS-212) and the
++  identity lines.
++- Lying faces cost about 2.1x to detect (§1.4).
++
++## 6. Switches (`swap_engine._P`)
++
++| key | default | 0 / off |
++|---|---|---|
++| `upright` | 1 | 11.2.214 (no upright reading) |
++| `upright_roll` | 40.0 | deg turned in the picture before the face is read upright |
++| `upright_score` | 0.30 | the face found on the upright picture must score this |
++| `upright_wide` | 1.10 | a box this much wider than tall is also tried at +-90 deg |
++| `upright_probe_px` | 320 | 0 = every turn tried at the detector's full size |
++| `turn_contact` | 1 | 11.2.214 (the turned-away rule also on faces in contact) |
++| `turn_contact_hold` | 0.5 | s after the faces part |
++
++Job log: `UPRIGHT: ... looked at %d, read from there %d; turns read on the upright picture %d` and, on the `TURN` line,
++`kept painted as it touched another face %d`.
+diff -ruN -x __pycache__ v11.2.214_CleanBite/config.py v11.2.215_Upright/config.py
+--- v11.2.214_CleanBite/config.py	2026-11-19 10:05:02.496601691 +0000
++++ v11.2.215_Upright/config.py	2026-11-30 02:00:38.710237761 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.214"
+-BUILD = "CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.215"
++BUILD = "Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN -x __pycache__ v11.2.214_CleanBite/core_pipeline.py v11.2.215_Upright/core_pipeline.py
+--- v11.2.214_CleanBite/core_pipeline.py	2026-11-19 12:06:02.631256377 +0000
++++ v11.2.215_Upright/core_pipeline.py	2026-11-30 02:25:50.141741790 +0000
+@@ -1280,6 +1280,116 @@
+     return flags, prev
+ 
+ 
++def _upright_refine(img, f, det, models):
++    """v11.2.215 (SDOS-215): a face lying on its side is found again on a picture cut around it and turned upright, where the
++    detector and the 106-point model work as on an upright face; its 5 points, outline and attributes are taken from there and
++    turned back. On the picture as it is, the 5 points of such a face were 0.1-3.5 eye distances off (upright: 0.03-0.2) and the
++    outline covered 12-63 % of the face (upright 63-81 %) - the swap's alignment jumped from detection to detection (flicker) and the
++    paint missed the face. Looked for when the 5 points say the face is turned 40 deg or more in the picture (then that turn is
++    tried, and +-90 deg), or when the face's box is wider than tall (+-90 deg are tried, and taken only when the face found there
++    scores higher than on the picture as it is). True when the face was refined."""
++    try:
++        if not bool(int(_E._P.get("upright", 1))):
++            return False
++        from insightface.app.common import Face as _IFace
++        b = np.asarray(f.bbox, np.float32).reshape(-1)[:4]
++        bw, bh = float(b[2] - b[0]), float(b[3] - b[1])
++        r0 = _E.face_roll(f.kps)
++        lying = r0 is not None and abs(r0) >= float(_E._P.get("upright_roll", 40.0))
++        wide = bh > 1.0 and bw / bh >= float(_E._P.get("upright_wide", 1.10))
++        if not (lying or wide):
++            return False
++        _E.UPRIGHT_STATS["looked"] += 1
++        cands = []
++        if lying:
++            cands.append(_E.upright_affine(f.kps, f.bbox))
++        for rr in (90.0, -90.0):
++            if not lying or abs(((rr - r0 + 180.0) % 360.0) - 180.0) > 30.0:
++                cands.append(_E.upright_affine(f.kps, f.bbox, force=True, roll=rr))
++        best = None
++        # the turn is chosen on a small picture (the face fills about 40 % of it: ~130 px at 320), the face read on the full one
++        _qs = int(_E._P.get("upright_probe_px", 320))
++
++        def _det(im, small):
++            if small and _qs > 0:
++                try:
++                    return det.detect(im, input_size=(_qs, _qs), max_num=0, metric="default")
++                except TypeError:
++                    pass
++            return det.detect(im, max_num=0, metric="default")
++        for A in cands:
++            if A is None:
++                continue
++            M, S = A
++            roi = cv2.warpAffine(img, M, (S, S), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
++            bb, kk = _det(roi, True)
++            if bb is None or len(bb) == 0 or kk is None:
++                continue
++            ctr = np.array([S / 2.0, S / 2.0], np.float32)
++            j = int(np.argmin([float(np.linalg.norm(np.asarray(kk[i]).mean(0) - ctr)) for i in range(len(bb))]))
++            if float(np.linalg.norm(np.asarray(kk[j]).mean(0) - ctr)) > 0.25 * S:
++                continue
++            sc = float(bb[j, 4])
++            if best is None or sc > best[0]:
++                best = (sc, M, S, roi, bb[j], np.asarray(kk[j], np.float32))
++        if best is None or best[0] < float(_E._P.get("upright_score", 0.30)):
++            return False
++        if not lying and best[0] < float(getattr(f, "det_score", 0.0) or 0.0) + 0.05:
++            return False                                   # (a wide box, but the face reads better as it is: an upright face)
++        sc, M, S, roi, bbj, kkj = best
++        IM = cv2.invertAffineTransform(M)
++        kps = (kkj @ IM[:, :2].T + IM[:, 2]).astype(np.float32)
++        # once more, centred and turned by the face found (the first guess of its turn came from 5 points that may be far off), on
++        # the full-size picture: these are the 5 points the swap is aligned by
++        A2 = _E.upright_affine(kps, f.bbox, force=True)
++        _full = False
++        if A2 is not None:
++            M2, S2 = A2
++            roi2 = cv2.warpAffine(img, M2, (S2, S2), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
++            bb2, kk2 = _det(roi2, False)
++            if bb2 is not None and len(bb2) and kk2 is not None:
++                ctr2 = np.array([S2 / 2.0, S2 / 2.0], np.float32)
++                j2 = int(np.argmin([float(np.linalg.norm(np.asarray(kk2[i]).mean(0) - ctr2)) for i in range(len(bb2))]))
++                if float(np.linalg.norm(np.asarray(kk2[j2]).mean(0) - ctr2)) <= 0.25 * S2 and float(bb2[j2, 4]) >= sc - 0.05:
++                    M, S, roi, bbj, kkj = M2, S2, roi2, bb2[j2], np.asarray(kk2[j2], np.float32)
++                    IM = cv2.invertAffineTransform(M)
++                    kps = (kkj @ IM[:, :2].T + IM[:, 2]).astype(np.float32)
++                    _full = True
++        if not _full and _qs > 0:
++            # (not found again there: the chosen picture, read at full size)
++            bb3, kk3 = _det(roi, False)
++            if bb3 is None or not len(bb3) or kk3 is None:
++                return False
++            ctr3 = np.array([S / 2.0, S / 2.0], np.float32)
++            j3 = int(np.argmin([float(np.linalg.norm(np.asarray(kk3[i]).mean(0) - ctr3)) for i in range(len(bb3))]))
++            if float(np.linalg.norm(np.asarray(kk3[j3]).mean(0) - ctr3)) > 0.25 * S:
++                return False
++            bbj, kkj = bb3[j3], np.asarray(kk3[j3], np.float32)
++            kps = (kkj @ IM[:, :2].T + IM[:, 2]).astype(np.float32)
++        g = _IFace(bbox=bbj[0:4], kps=kkj, det_score=bbj[4])
++        for _name, _model in models.items():
++            if _name in ("detection", "recognition"):
++                continue
++            try:
++                _model.get(roi, g)
++            except Exception as e:
++                logging.debug("aux model %s failed (upright): %s", _name, e)
++        lm = g.get("landmark_2d_106")
++        if lm is None:
++            return False
++        f.kps = kps
++        f.landmark_2d_106 = (np.asarray(lm, np.float32) @ IM[:, :2].T + IM[:, 2]).astype(np.float32)
++        for _k in ("gender", "age", "sex"):
++            if g.get(_k) is not None:
++                f[_k] = g.get(_k)
++        f._upright = True
++        _E.UPRIGHT_STATS["refined"] += 1
++        return True
++    except Exception as e:
++        logging.debug("upright refine skipped: %s", e)
++        return False
++
++
+ def _fa_get(img, max_num=0, defer_embedding=False):
+     """Detect faces. With defer_embedding, skip recognition for now.
+ 
+@@ -1309,9 +1419,11 @@
+         for i in range(len(bboxes)):
+             kps = None if kpss is None else kpss[i]
+             f = _IFace(bbox=bboxes[i, 0:4], kps=kps, det_score=bboxes[i, 4])
++            # v11.2.215: a face lying on its side: 5 points, outline and attributes from a picture turned upright
++            _up = kps is not None and _upright_refine(img, f, det, models)
+             # Everything except recognition: cheap, and the dedupe and
+             # reliability gates downstream are entitled to see it.
+-            for _name, _model in models.items():
++            for _name, _model in ({} if _up else models).items():
+                 if _name in ("detection", "recognition"):
+                     continue
+                 try:
+@@ -3331,7 +3443,7 @@
+     return sorted(_as_face_list(faces), key=lambda f: _xyxy(f)[0])
+ 
+ 
+-_TURN_STATS = {"read": 0, "frames_given_back": 0, "frames_partly": 0, "past": 0}
++_TURN_STATS = {"read": 0, "frames_given_back": 0, "frames_partly": 0, "past": 0, "contact_kept": 0}
+ 
+ 
+ def _turn_read(img, f, tr):
+@@ -5699,6 +5811,21 @@
+     return False
+ 
+ 
++def _touching_slots(recs):
++    """v11.2.215 (SDOS-215): the slots of this frame whose face touches or overlaps another's - the same test as _faces_touch (boxes
++    overlap at all, or centres under 1.25 face sizes apart), per face."""
++    out = set()
++    try:
++        items = [(s, r.get("bbox")) for s, r in (recs or {}).items() if r is not None and r.get("bbox") is not None]
++        for i in range(len(items)):
++            for j in range(i + 1, len(items)):
++                if _bbox_iou(items[i][1], items[j][1]) >= 0.02 or _E._cdist_norm(items[i][1], items[j][1]) < 1.25:
++                    out.add(items[i][0]); out.add(items[j][0])
++    except Exception:
++        pass
++    return out
++
++
+ def _side_pose(recs, h_thr=None):
+     """v11.2.204 (SDOS-204): a face of this frame is turned more than about 40 degrees. The nose's sideways offset from the eye
+     midpoint, roll-corrected, in eye distances (the engine's own profile measure, calibrated on AFLW2000's true yaw: frontal
+@@ -6110,6 +6237,8 @@
+         _HH.reset()                                        # v11.2.210
+         for _tk_ in _TURN_STATS:                           # v11.2.213
+             _TURN_STATS[_tk_] = 0
++        for _uk_ in getattr(_E, "UPRIGHT_STATS", {}):      # v11.2.215
++            _E.UPRIGHT_STATS[_uk_] = 0
+         for _sk_ in _E.SIDE_STATS:
+             _E.SIDE_STATS[_sk_] = 0
+         _ARC_STATS.update(reused=0, frames=0, blocked=0)   # v11.2.203: per job
+@@ -6154,6 +6283,7 @@
+         # PASTE_FADE_SEC in config.py for why the fade exists at all.
+         _paint_alpha = {j: 0.0 for j in smap.keys()}   # slot -> slewed opacity
+         _held_rec = {j: None for j in smap.keys()}     # slot -> last composited record
++        _turn_contact_g = {}                           # v11.2.215: slot -> the last frame its face touched another face
+         _pending_tail = []                             # [(g, frame)] not yet emittable
+         _det_dt = [1.0]                                # frames since the last detection
+         _last_det_frame = [-1]
+@@ -8581,6 +8711,15 @@
+ 
+                 _fade_step = 1.0 / max(1.0, float(out_fps) * max(0.05, PASTE_FADE_SEC))
+                 _paint = {}
++                # v11.2.215 (SDOS-215): faces touching another face (a kiss) - the turn rule of 11.2.213 stands aside for them
++                _tc_on = bool(int(_E._P.get("turn_contact", 1)))
++                if _tc_on:
++                    try:
++                        for _s_tc in _touching_slots(records):
++                            _turn_contact_g[_s_tc] = int(g)
++                    except Exception:
++                        pass
++                _tc_hold = int(round(float(out_fps) * float(_E._P.get("turn_contact_hold", 0.5))))
+                 for slot, (_r, _target, _hard) in _want.items():
+                     _prev = float(_paint_alpha.get(slot, 0.0) or 0.0)
+                     if _hard:
+@@ -8607,6 +8746,13 @@
+                     # v11.2.213 (SDOS-213): a head turned beyond what the swap can draw gives way to its own face - on top of the
+                     # paint's own fade, which is left as it is (the turn's reading is itself smoothed)
+                     _tw = float(_use.get("turn_w", 1.0) if _use.get("turn_w", 1.0) is not None else 1.0)
++                    # v11.2.215 (SDOS-215): not on a face in contact with another (or that was, under turn_contact_hold s ago): the
++                    # 3D-landmark model reads a kissing face 8-15 deg more turned than it is (the other face hides its far side),
++                    # so at a real 57-77 deg it read 78-86 and the replacement gave way and came back - the original face showing
++                    # in and out through the kiss
++                    if _tw < 0.999 and _tc_on and (int(g) - int(_turn_contact_g.get(slot, -10 ** 9))) <= _tc_hold:
++                        _tw = 1.0
++                        _TURN_STATS["contact_kept"] += 1
+                     if _tw < 0.999:
+                         _use["alpha"] = _a * _tw
+                         if _use["alpha"] <= 0.02:
+@@ -8851,9 +8997,14 @@
+                          100.0 * float(_es.get("area_sum", 0.0)) / max(1, int(_es.get("erased", 0))),
+                          float(_es.get("ms", 0.0)) / max(1, int(_es.get("frames", 0))), int(_es.get("cut", 0)))
+             logging.info("TURN: heads read for their turn %d times (past profile %d); frames where a head turned beyond what the "
+-                         "swap can draw was given back to its own face %d, partly %d (SDOS-213)", int(_TURN_STATS.get("read", 0)),
++                         "swap can draw was given back to its own face %d, partly %d (SDOS-213); kept painted as it touched another face %d "
++                         "(SDOS-215)", int(_TURN_STATS.get("read", 0)),
+                          int(_TURN_STATS.get("past", 0)), int(_TURN_STATS.get("frames_given_back", 0)),
+-                         int(_TURN_STATS.get("frames_partly", 0)))
++                         int(_TURN_STATS.get("frames_partly", 0)), int(_TURN_STATS.get("contact_kept", 0)))
++            _us = getattr(_E, "UPRIGHT_STATS", {}) or {}
++            logging.info("UPRIGHT: faces lying on their side (or in a wide box) looked at on a picture turned upright %d, read from there %d; "
++                         "turns read on the upright picture %d (SDOS-215)", int(_us.get("looked", 0)), int(_us.get("refined", 0)),
++                         int(_us.get("turn_upright", 0)))
+             if getattr(_tk, "person_gender", None):
+                 logging.info("GENDER: faces refused for a person because they read (or looked) like the other gender %d; "
+                              "bound people let go for it %d", int(getattr(_tk, "gender_refused_n", 0) or 0),
+diff -ruN -x __pycache__ v11.2.214_CleanBite/swap_engine.py v11.2.215_Upright/swap_engine.py
+--- v11.2.214_CleanBite/swap_engine.py	2026-11-19 12:30:16.643020997 +0000
++++ v11.2.215_Upright/swap_engine.py	2026-11-30 01:33:12.328962112 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.214-cleanbite"
++ENGINE_VERSION = "aequus-1.2.215-upright"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
+@@ -260,6 +260,15 @@
+     # Given the face without the object (inpainted from its surroundings) it draws the lips as it would for the open mouth alone, and
+     # the object - cut from the paint exactly as before - goes over them. Measured against the ideal (the swap of the object-free frame
+     # with the true object on top): the network's lips outside the bar are 25-50 % nearer to it.
++    "upright": 1,                    # v11.2.215: a face lying on its side is found again on a picture turned upright (0 = 11.2.214)
++    "upright_roll": 40.0,            # ... when its 5 points say it is turned in the picture by this much (deg) or more
++    "upright_score": 0.30,           # ... the face found on the upright picture must score this much
++    "upright_wide": 1.10,            # ... also a face box this much wider than tall (an upright face's is taller): +-90 deg are tried
++    "upright_probe_px": 320,         # ... the turns tried are compared on the detector at this input size (the face ~130 px there); the
++                                     # face is then read on the detector's full input (0 = all at full size)
++    "turn_contact": 1,               # v11.2.215: the turn rule (turn_lo / turn_hi) stands aside for a face touching another (a kiss): the
++                                     # 3D-landmark model reads such a face 8-15 deg more turned than it is (0 = 11.2.214)
++    "turn_contact_hold": 0.5,        # ... and for this long (s) after the faces part
+     "obj_erase": 1,                  # 0 = 11.2.213
+     "obj_erase_p": 0.05,             # the occlusion net's face probability under this = an object (the open mouth's cavity reads 0.1-1.0, a bar 0.00)
+     "obj_erase_min": 0.004,          # an object at least this share of the crop (smaller: nothing is changed)
+@@ -3800,6 +3809,54 @@
+         return False
+ 
+ 
++UPRIGHT_STATS = {"looked": 0, "refined": 0, "turn_upright": 0}
++
++
++def face_roll(kps):
++    """v11.2.215 (SDOS-215): how far a face is turned IN the picture, from its 5 points: the angle (deg) of its eyes-to-mouth line from
++    the picture's down (0 = upright, +-90 = lying on its side, 180 = upside down), or None."""
++    try:
++        k = np.asarray(kps, np.float32).reshape(-1, 2)
++        d = (k[3] + k[4]) / 2.0 - (k[0] + k[1]) / 2.0
++        if float(np.hypot(d[0], d[1])) < 1e-3:
++            return None
++        return float(np.degrees(np.arctan2(d[0], d[1])))
++    except Exception:
++        return None
++
++
++def upright_affine(kps, bbox, max_side=640, grow=2.4, force=False, roll=None):
++    """v11.2.215: (M, S) - the affine that cuts an S x S picture around the face with the face turned upright - or None when the face
++    is upright enough already (under upright_roll), the switch is off, or anything is missing. Centred on the 5 points."""
++    try:
++        if not bool(int(_P.get("upright", 1))):
++            return None
++        r = face_roll(kps) if roll is None else float(roll)
++        if r is None or (not force and abs(r) < float(_P.get("upright_roll", 40.0))):
++            return None
++        k = np.asarray(kps, np.float32).reshape(-1, 2)
++        b = np.asarray(bbox, np.float32).reshape(-1)[:4]
++        c = k.mean(0) if roll is None else np.array([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0], np.float32)
++        side = grow * float(max(b[2] - b[0], b[3] - b[1], 16.0))
++        S = int(min(max_side, max(96, round(side))))
++        sc = S / side
++        if roll is not None:
++            # a turn given from outside (not from these points): the direction that turn makes "down"
++            t = np.radians(r)
++            d = np.array([np.sin(t), np.cos(t)], np.float32)
++        else:
++            d = (k[3] + k[4]) / 2.0 - (k[0] + k[1]) / 2.0
++        for a in (r, -r):
++            M = cv2.getRotationMatrix2D((float(c[0]), float(c[1])), a, sc)
++            dd = M[:, :2] @ d
++            if dd[1] > 0 and abs(dd[0]) <= 0.25 * dd[1]:
++                M[:, 2] += np.array([S / 2.0 - c[0], S / 2.0 - c[1]], np.float64)
++                return M.astype(np.float32), S
++        return None
++    except Exception:
++        return None
++
++
+ def turn_pose(img, face):
+     """v11.2.213: (turn, nod, tilt) of the head in degrees as the 3D-landmark model reads them - turn as |yaw| (0 = facing the
+     camera, 90 = full profile; the model tops out near 85-89), nod and tilt as |pitch| and |roll| - or None."""
+@@ -3808,8 +3865,28 @@
+         return None
+     try:
+         from insightface.app.common import Face as _IFace
+-        f = _IFace(bbox=np.asarray(face.bbox, np.float32).reshape(-1)[:4].copy())
+-        m.get(img, f)
++        # v11.2.215: a face lying on its side is read on a picture turned upright. On the picture as it is, the model reads such a
++        # head as turned far away, with its nod and tilt wild - which the turn rule took for a head turned past profile and gave
++        # the replacement back to the person's own face (no swap on a head lying on its side)
++        A = upright_affine(getattr(face, "kps", None), getattr(face, "bbox", None))
++        if A is not None:
++            M, S = A
++            roi = cv2.warpAffine(img, M, (S, S), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
++            L = getattr(face, "landmark_2d_106", None)
++            if L is not None:
++                q = np.asarray(L, np.float32).reshape(-1, 2) @ M[:, :2].T + M[:, 2]
++                x0, y0 = q.min(0); x1, y1 = q.max(0); w, h = x1 - x0, y1 - y0
++                bb = np.array([x0 - 0.08 * w, y0 - 0.22 * h, x1 + 0.08 * w, y1 + 0.04 * h], np.float32)
++            else:
++                b = np.asarray(face.bbox, np.float32).reshape(-1)[:4]
++                cs = np.array([[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]], np.float32) @ M[:, :2].T + M[:, 2]
++                bb = np.array([cs[:, 0].min(), cs[:, 1].min(), cs[:, 0].max(), cs[:, 1].max()], np.float32)
++            f = _IFace(bbox=bb)
++            m.get(roi, f)
++            UPRIGHT_STATS["turn_upright"] += 1
++        else:
++            f = _IFace(bbox=np.asarray(face.bbox, np.float32).reshape(-1)[:4].copy())
++            m.get(img, f)
+         p = f.get("pose")
+         return None if p is None else (abs(float(p[1])), abs(float(p[0])), abs(float(p[2])))
+     except Exception:

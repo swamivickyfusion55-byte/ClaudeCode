@@ -1,0 +1,17 @@
+Applied providers: ['CPUExecutionProvider'], with options: {'CPUExecutionProvider': {}}
+model ignore: /root/.insightface/models/buffalo_l/1k3d68.onnx landmark_3d_68
+Applied providers: ['CPUExecutionProvider'], with options: {'CPUExecutionProvider': {}}
+find model: /root/.insightface/models/buffalo_l/2d106det.onnx landmark_2d_106 ['None', 3, 192, 192] 0.0 1.0
+Applied providers: ['CPUExecutionProvider'], with options: {'CPUExecutionProvider': {}}
+find model: /root/.insightface/models/buffalo_l/det_10g.onnx detection [1, 3, '?', '?'] 127.5 128.0
+Applied providers: ['CPUExecutionProvider'], with options: {'CPUExecutionProvider': {}}
+model ignore: /root/.insightface/models/buffalo_l/genderage.onnx genderage
+Applied providers: ['CPUExecutionProvider'], with options: {'CPUExecutionProvider': {}}
+find model: /root/.insightface/models/buffalo_l/w600k_r50.onnx recognition ['None', 3, 112, 112] 127.5 127.5
+set det-size: (640, 640)
+Applied providers: ['CPUExecutionProvider'], with options: {'CPUExecutionProvider': {}}
+A (behind): detected 140/150 frames | reading 72-86 (median 81) | raw >= 78: 115 frames | smoothed >= 78: 127 | weight mean 0.63, min 0.00, frames < 0.5: 53, frame-to-frame changes > 0.25: 7
+   true yaw 63-77; per frame (frame:raw/smoothed/weight): 0:79/79/1.0 3:81/80/0.8 6:82/82/0.5 9:81/81/0.6 12:82/82/0.5 15:-/82/0.5 18:83/83/0.3 21:-/83/0.3 24:82/83/0.4 27:84/83/0.2 30:82/82/0.4 33:81/81/0.6 36:79/80/0.9 39:78/78/1.0 42:78/78/1.0 45:78/79/1.0 48:78/78/1.0 51:75/76/1.0 54:78/80/0.9 57:83/82/0.6 60:83/83/0.3 63:78/79/0.9 66:81/80/0.8 69:80/80/0.8 72:81/81/0.7 75:82/81/0.6 78:83/83/0.4 81:85/85/0.0 84:85/85/0.0 87:85/85/0.0 90:85/85/0.0 93:86/86/0.0 96:86/86/0.0 99:83/84/0.2 102:82/82/0.5 105:81/81/0.6 108:81/81/0.7 111:81/82/0.5 114:80/80/0.8 117:78/79/1.0 120:78/78/1.0 123:78/78/1.0 126:75/77/1.0 129:72/74/1.0 132:-/73/1.0 135:75/75/1.0 138:77/77/1.0 141:78/78/1.0 144:81/81/0.8 147:82/82/0.5
+B (front): detected 118/150 frames | reading 77-90 (median 83) | raw >= 78: 110 frames | smoothed >= 78: 143 | weight mean 0.41, min 0.00, frames < 0.5: 87, frame-to-frame changes > 0.25: 2
+   true yaw 73-87; per frame (frame:raw/smoothed/weight): 0:-/-/1.0 3:-/87/0.0 6:-/87/0.0 9:-/87/0.0 12:-/87/0.0 15:84/85/0.0 18:-/84/0.1 21:83/84/0.2 24:82/83/0.4 27:83/83/0.3 30:82/82/0.4 33:80/81/0.7 36:79/80/0.9 39:78/78/1.0 42:78/78/1.0 45:79/79/1.0 48:79/79/1.0 51:80/80/0.8 54:82/82/0.5 57:83/82/0.4 60:83/83/0.2 63:83/83/0.3 66:90/90/0.0 69:84/87/0.0 72:85/85/0.1 75:86/86/0.0 78:86/87/0.0 81:85/86/0.0 84:85/85/0.0 87:85/85/0.0 90:85/85/0.0 93:86/86/0.0 96:86/86/0.0 99:85/86/0.0 102:85/85/0.0 105:83/83/0.3 108:82/83/0.4 111:81/82/0.5 114:80/80/0.8 117:78/79/1.0 120:78/78/1.0 123:79/79/1.0 126:80/80/0.9 129:81/81/0.7 132:81/81/0.7 135:-/81/0.7 138:-/81/0.7 141:-/81/0.7 144:-/81/0.7 147:-/81/0.7
+turn stats {'read': 258, 'frames_given_back': 0, 'frames_partly': 0, 'past': 6} upright {}

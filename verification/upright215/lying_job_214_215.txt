@@ -1,0 +1,28 @@
+=== lie_side (whole job, Ultra; 215 = the final files)
+share of the visible face changed by the swap, by the head's true turn (mean over the frames in the band; frames)
+turn       | 214            | 215           
+  0- 45 deg |  0.12 ( 30)     |  0.29 ( 30)    
+ 45- 60 deg |  0.07 ( 35)     |  0.28 ( 35)    
+ 60- 70 deg |  0.04 ( 21)     |  0.26 ( 21)    
+ 70- 76 deg |  0.06 ( 16)     |  0.19 ( 16)    
+ 76- 80 deg |  0.10 ( 26)     |  0.03 ( 26)    
+ 80- 85 deg |  0.08 ( 22)     |  0.00 ( 22)    
+214: largest frame-to-frame change of the share 0.34; changes over 0.15: 3
+215: largest frame-to-frame change of the share 0.03; changes over 0.15: 0
+=== lie_sidedeg (whole job, Ultra; 215 = the final files)
+share of the visible face changed by the swap, by the head's true turn (mean over the frames in the band; frames)
+turn       | 214            | 215           
+  0- 45 deg |  0.22 ( 30)     |  0.26 ( 30)    
+ 45- 60 deg |  0.13 ( 35)     |  0.25 ( 35)    
+ 60- 70 deg |  0.12 ( 21)     |  0.22 ( 21)    
+ 70- 76 deg |  0.07 ( 16)     |  0.16 ( 16)    
+ 76- 80 deg |  0.06 ( 26)     |  0.03 ( 26)    
+ 80- 85 deg |  0.05 ( 22)     |  0.00 ( 22)    
+214: largest frame-to-frame change of the share 0.41; changes over 0.15: 4
+215: largest frame-to-frame change of the share 0.03; changes over 0.15: 0
+=== lie_front (whole job, Ultra; 215 = the final files)
+share of the visible face changed by the swap, by the head's true turn (mean over the frames in the band; frames)
+turn       | 214            | 215           
+  0- 45 deg |  0.30 (150)     |  0.33 (150)    
+214: largest frame-to-frame change of the share 0.40; changes over 0.15: 2
+215: largest frame-to-frame change of the share 0.01; changes over 0.15: 0

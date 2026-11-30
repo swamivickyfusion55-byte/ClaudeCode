@@ -1,0 +1,12 @@
+=== kiss yaw 80
+share of each face's visible area changed by the swap (frames counted where it is visible)
+A (behind)    214    mean 0.03 | frames under half its median (0.01):  83 of 150, in 7 stretch(es) | largest frame-to-frame change 0.06, changes over 0.15: 0
+A (behind)    215    mean 0.08 | frames under half its median (0.01):  12 of 150, in 5 stretch(es) | largest frame-to-frame change 0.18, changes over 0.15: 1
+B (in front)  214    mean 0.05 | frames under half its median (0.06):  94 of 150, in 3 stretch(es) | largest frame-to-frame change 0.15, changes over 0.15: 0
+B (in front)  215    mean 0.16 | frames under half its median (0.06):  30 of 150, in 2 stretch(es) | largest frame-to-frame change 0.16, changes over 0.15: 1
+=== kiss yaw 74
+share of each face's visible area changed by the swap (frames counted where it is visible)
+A (behind)    214    mean 0.07 | frames under half its median (0.01):  71 of 150, in 8 stretch(es) | largest frame-to-frame change 0.15, changes over 0.15: 0
+A (behind)    215    mean 0.07 | frames under half its median (0.01):  39 of 150, in 5 stretch(es) | largest frame-to-frame change 0.15, changes over 0.15: 1
+B (in front)  214    mean 0.11 | frames under half its median (0.09):  73 of 150, in 4 stretch(es) | largest frame-to-frame change 0.15, changes over 0.15: 1
+B (in front)  215    mean 0.15 | frames under half its median (0.09):  49 of 150, in 3 stretch(es) | largest frame-to-frame change 0.16, changes over 0.15: 1

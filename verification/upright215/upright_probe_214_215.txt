@@ -1,0 +1,256 @@
+=== lie_side on aequus-1.2.214-cleanbite
+  0 true  40 | kp_err 0.63 iou 0.19 | turn read  55 nod  10 tilt  88
+  5 true  41 | kp_err 1.04 iou 0.17 | turn read  53 nod  14 tilt  99
+ 10 true  42 | kp_err 1.12 iou 0.29 | turn read  59 nod  16 tilt  99
+ 15 true  44 | kp_err 1.31 iou 0.22 | turn read  65 nod  31 tilt  36
+ 20 true  48 | kp_err 1.02 iou 0.21 | turn read  76 nod  57 tilt  18
+ 25 true  52 | kp_err 0.81 iou 0.23 | turn read  74 nod  10 tilt  68
+ 30 true  56 | kp_err 0.81 iou 0.33 | turn read  81 nod  24 tilt  49
+ 35 true  60 | kp_err 1.38 iou 0.59 | turn read   7 nod  28 tilt   3
+ 40 true  65 | kp_err 1.65 iou 0.61 | turn read  56 nod  45 tilt  16
+ 45 true  69 | kp_err 2.17 iou 0.46 | turn read   0 nod  11 tilt   4
+ 50 true  73 | kp_err 3.54 iou 0.42 | turn read   1 nod  20 tilt   2
+ 55 true  76 | kp_err 3.81 iou 0.43 | turn read   4 nod  20 tilt   2
+ 60 true  78 | kp_err 1.87 iou 0.63 | turn read  62 nod  99 tilt 177
+ 65 true  80 | kp_err 3.17 iou 0.38 | turn read  18 nod  29 tilt   7
+ 70 true  80 | kp_err 1.55 iou 0.61 | turn read  77 nod 100 tilt 177
+ 75 true  80 | kp_err 1.89 iou 0.56 | turn read  85 nod  81 tilt 157
+ 80 true  80 | kp_err 1.77 iou 0.52 | turn read  80 nod 113 tilt 174
+ 85 true  80 | kp_err 2.12 iou 0.47 | turn read  79 nod  99 tilt 175
+ 90 true  80 | kp_err 2.89 iou 0.52 | turn read  86 nod  76 tilt 155
+ 95 true  79 | kp_err 1.95 iou 0.52 | turn read  85 nod  80 tilt 158
+100 true  77 | kp_err 2.02 iou 0.57 | turn read  86 nod  76 tilt 153
+105 true  74 | kp_err 2.24 iou 0.35 | turn read  29 nod  42 tilt   3
+110 true  70 | kp_err 0.87 iou 0.58 | turn read  83 nod  50 tilt 128
+115 true  65 | kp_err 0.58 iou 0.54 | turn read  70 nod  94 tilt 175
+120 true  59 | kp_err 0.46 iou 0.49 | turn read  71 nod  77 tilt 156
+125 true  54 | kp_err 0.43 iou 0.16 | turn read  71 nod  26 tilt 104
+130 true  49 | kp_err 0.71 iou 0.14 | turn read  74 nod  27 tilt  91
+135 true  45 | kp_err 0.80 iou 0.09 | turn read  65 nod  26 tilt  99
+140 true  42 | kp_err 1.20 iou 0.12 | turn read  61 nod  20 tilt  93
+145 true  40 | kp_err 1.39 iou 0.23 | turn read  57 nod  21 tilt  97
+MEAN kp_err 1.57, iou 0.39, |turn read - true| 23.1 deg; upright stats {}
+=== lie_side on aequus-1.2.215-upright
+  0 true  40 | kp_err 0.07 iou 0.74 | turn read  46 nod   6 tilt  10
+  5 true  41 | kp_err 0.06 iou 0.74 | turn read  47 nod   4 tilt   9
+ 10 true  42 | kp_err 0.06 iou 0.73 | turn read  48 nod   3 tilt   9
+ 15 true  44 | kp_err 0.09 iou 0.72 | turn read  51 nod   1 tilt   7
+ 20 true  48 | kp_err 0.11 iou 0.71 | turn read  55 nod   1 tilt   5
+ 25 true  52 | kp_err 0.12 iou 0.70 | turn read  60 nod   2 tilt   5
+ 30 true  56 | kp_err 0.15 iou 0.70 | turn read  65 nod   7 tilt   1
+ 35 true  60 | kp_err 0.18 iou 0.69 | turn read  69 nod   7 tilt   0
+ 40 true  65 | kp_err 0.16 iou 0.68 | turn read  73 nod   9 tilt   1
+ 45 true  69 | kp_err 0.15 iou 0.67 | turn read  77 nod   5 tilt   2
+ 50 true  73 | kp_err 0.23 iou 0.66 | turn read  80 nod   2 tilt   4
+ 55 true  76 | kp_err 0.28 iou 0.65 | turn read  81 nod   9 tilt  15
+ 60 true  78 | kp_err 0.31 iou 0.64 | turn read  83 nod  20 tilt  24
+ 65 true  80 | kp_err 0.28 iou 0.63 | turn read  83 nod  35 tilt  42
+ 70 true  80 | kp_err 0.48 iou 0.63 | turn read  83 nod  35 tilt  43
+ 75 true  80 | kp_err 0.45 iou 0.63 | turn read  83 nod  42 tilt  47
+ 80 true  80 | kp_err 0.40 iou 0.62 | turn read  83 nod  47 tilt  51
+ 85 true  80 | kp_err 0.44 iou 0.63 | turn read  83 nod  47 tilt  51
+ 90 true  80 | kp_err 0.44 iou 0.63 | turn read  83 nod  44 tilt  50
+ 95 true  79 | kp_err 0.50 iou 0.62 | turn read  83 nod  34 tilt  41
+100 true  77 | kp_err 0.35 iou 0.63 | turn read  82 nod  17 tilt  24
+105 true  74 | kp_err 0.27 iou 0.65 | turn read  80 nod   8 tilt  13
+110 true  70 | kp_err 0.27 iou 0.66 | turn read  77 nod   2 tilt   6
+115 true  65 | kp_err 0.18 iou 0.68 | turn read  73 nod   4 tilt   3
+120 true  59 | kp_err 0.15 iou 0.69 | turn read  68 nod   4 tilt   3
+125 true  54 | kp_err 0.12 iou 0.69 | turn read  62 nod   3 tilt   4
+130 true  49 | kp_err 0.10 iou 0.70 | turn read  57 nod   2 tilt   5
+135 true  45 | kp_err 0.08 iou 0.71 | turn read  52 nod   2 tilt   6
+140 true  42 | kp_err 0.05 iou 0.71 | turn read  47 nod   1 tilt   6
+145 true  40 | kp_err 0.07 iou 0.72 | turn read  45 nod   0 tilt   7
+MEAN kp_err 0.22, iou 0.67, |turn read - true| 6.0 deg; upright stats {'looked': 31, 'refined': 31, 'turn_upright': 30}
+=== lie_sidedeg on aequus-1.2.214-cleanbite
+  0 true  40 | kp_err 0.57 iou 0.21 | turn read  64 nod  11 tilt  68
+  5 true  41 | kp_err 0.77 iou 0.28 | turn read  53 nod  15 tilt  98
+ 10 true  42 | kp_err 0.69 iou 0.21 | turn read  63 nod  16 tilt  98
+ 15 true  44 | kp_err 0.70 iou 0.26 | turn read  18 nod  83 tilt  10
+ 20 true  48 | kp_err 0.53 iou 0.25 | turn read  77 nod  54 tilt  24
+ 25 true  52 | kp_err 0.58 iou 0.23 | turn read  74 nod  37 tilt  41
+ 30 true  56 | kp_err 0.56 iou 0.32 | turn read  79 nod  64 tilt  13
+ 35 true  60 | kp_err 1.17 iou 0.41 | turn read  66 nod  23 tilt  53
+ 40 true  65 | kp_err 1.31 iou 0.47 | turn read  68 nod  32 tilt  42
+ 45 true  69 | kp_err 2.49 iou 0.36 | turn read  26 nod  42 tilt  10
+ 50 true  73 | kp_err 3.00 iou 0.39 | turn read   1 nod  23 tilt   6
+ 55 true  76 | kp_err 3.41 iou 0.34 | turn read   5 nod  22 tilt   4
+ 60 true  78 | kp_err 2.69 iou 0.63 | turn read  66 nod  66 tilt   4
+ 65 true  80 | kp_err 5.20 iou 0.35 | turn read   1 nod   0 tilt   3
+ 70 true  80 | kp_err 4.59 iou 0.35 | turn read  10 nod  11 tilt   0
+ 75 true  80 | kp_err 5.79 iou 0.38 | turn read   4 nod   9 tilt   2
+ 80 true  80 | kp_err 6.39 iou 0.29 | turn read  11 nod   6 tilt   7
+ 85 true  80 | kp_err 4.90 iou 0.41 | turn read   7 nod  12 tilt   0
+ 90 true  80 | kp_err 4.66 iou 0.42 | turn read   5 nod  24 tilt   2
+ 95 true  79 | kp_err 2.81 iou 0.57 | turn read  78 nod  40 tilt  27
+100 true  77 | kp_err 3.62 iou 0.38 | turn read  11 nod  40 tilt   1
+105 true  74 | kp_err 1.17 iou 0.58 | turn read  86 nod   3 tilt  81
+110 true  70 | kp_err 1.34 iou 0.36 | turn read  43 nod  61 tilt  11
+115 true  65 | kp_err 1.51 iou 0.45 | turn read  76 nod  47 tilt  48
+120 true  59 | kp_err 0.54 iou 0.36 | turn read  74 nod   8 tilt  87
+125 true  54 | kp_err 0.37 iou 0.12 | turn read  70 nod  19 tilt  99
+130 true  49 | kp_err 0.45 iou 0.12 | turn read  63 nod  15 tilt  93
+135 true  45 | kp_err 0.58 iou 0.10 | turn read  57 nod  19 tilt  97
+140 true  42 | kp_err 0.79 iou 0.16 | turn read  61 nod  20 tilt  96
+145 true  40 | kp_err 0.90 iou 0.30 | turn read  59 nod  21 tilt  97
+MEAN kp_err 2.14, iou 0.33, |turn read - true| 33.8 deg; upright stats {}
+=== lie_sidedeg on aequus-1.2.215-upright
+  0 true  40 | kp_err 0.06 iou 0.75 | turn read  46 nod   4 tilt   9
+  5 true  41 | kp_err 0.05 iou 0.73 | turn read  45 nod   3 tilt   8
+ 10 true  42 | kp_err 0.05 iou 0.73 | turn read  47 nod   2 tilt   8
+ 15 true  44 | kp_err 0.07 iou 0.72 | turn read  50 nod   2 tilt   7
+ 20 true  48 | kp_err 0.10 iou 0.71 | turn read  54 nod   1 tilt   8
+ 25 true  52 | kp_err 0.11 iou 0.70 | turn read  59 nod   0 tilt   6
+ 30 true  56 | kp_err 0.14 iou 0.70 | turn read  64 nod   3 tilt   2
+ 35 true  60 | kp_err 0.17 iou 0.69 | turn read  69 nod   8 tilt   0
+ 40 true  65 | kp_err 0.20 iou 0.68 | turn read  73 nod   5 tilt   1
+ 45 true  69 | kp_err 0.21 iou 0.67 | turn read  77 nod   0 tilt   8
+ 50 true  73 | kp_err 0.16 iou 0.66 | turn read  80 nod   6 tilt  14
+ 55 true  76 | kp_err 0.34 iou 0.65 | turn read  82 nod  17 tilt  23
+ 60 true  78 | kp_err 0.33 iou 0.64 | turn read  83 nod  31 tilt  37
+ 65 true  80 | kp_err 0.32 iou 0.63 | turn read  83 nod  40 tilt  45
+ 70 true  80 | kp_err 0.36 iou 0.62 | turn read  82 nod  43 tilt  48
+ 75 true  80 | kp_err 0.32 iou 0.62 | turn read  82 nod  45 tilt  51
+ 80 true  80 | kp_err 0.32 iou 0.63 | turn read  82 nod  49 tilt  54
+ 85 true  80 | kp_err 0.38 iou 0.62 | turn read  82 nod  50 tilt  54
+ 90 true  80 | kp_err 0.34 iou 0.63 | turn read  82 nod  49 tilt  54
+ 95 true  79 | kp_err 0.39 iou 0.62 | turn read  83 nod  43 tilt  47
+100 true  77 | kp_err 0.30 iou 0.64 | turn read  82 nod  30 tilt  34
+105 true  74 | kp_err 0.33 iou 0.65 | turn read  80 nod  13 tilt  22
+110 true  70 | kp_err 0.22 iou 0.65 | turn read  78 nod   1 tilt   4
+115 true  65 | kp_err 0.18 iou 0.68 | turn read  73 nod   1 tilt   6
+120 true  59 | kp_err 0.13 iou 0.69 | turn read  68 nod   4 tilt   2
+125 true  54 | kp_err 0.09 iou 0.69 | turn read  62 nod   1 tilt   5
+130 true  49 | kp_err 0.08 iou 0.70 | turn read  56 nod   0 tilt   6
+135 true  45 | kp_err 0.06 iou 0.70 | turn read  51 nod   0 tilt   6
+140 true  42 | kp_err 0.06 iou 0.71 | turn read  47 nod   0 tilt   7
+145 true  40 | kp_err 0.05 iou 0.72 | turn read  45 nod   0 tilt   7
+MEAN kp_err 0.20, iou 0.67, |turn read - true| 5.6 deg; upright stats {'looked': 33, 'refined': 33, 'turn_upright': 30}
+=== lie_front on aequus-1.2.214-cleanbite
+  0 true   0 | kp_err 0.14 iou 0.57 | turn read   3 nod   9 tilt  90
+  5 true   0 | kp_err 0.10 iou 0.58 | turn read   3 nod  10 tilt  90
+ 10 true   2 | kp_err 0.06 iou 0.56 | turn read   6 nod   9 tilt  91
+ 15 true   4 | kp_err 0.05 iou 0.57 | turn read   6 nod  10 tilt  91
+ 20 true   7 | kp_err 0.15 iou 0.53 | turn read  12 nod  11 tilt  93
+ 25 true  10 | kp_err 0.18 iou 0.53 | turn read  13 nod   8 tilt  91
+ 30 true  14 | kp_err 0.18 iou 0.50 | turn read  20 nod   9 tilt  91
+ 35 true  18 | kp_err 0.34 iou 0.51 | turn read  25 nod   8 tilt  91
+ 40 true  22 | kp_err 0.27 iou 0.39 | turn read  30 nod   8 tilt  90
+ 45 true  26 | kp_err 0.38 iou 0.40 | turn read  30 nod   8 tilt  88
+ 50 true  29 | kp_err 0.45 iou 0.27 | turn read  34 nod   6 tilt  88
+ 55 true  32 | kp_err 0.49 iou 0.29 | turn read  37 nod   6 tilt  87
+ 60 true  34 | kp_err 0.74 iou 0.27 | turn read  38 nod   4 tilt  87
+ 65 true  35 | kp_err 0.98 iou 0.35 | turn read  42 nod   7 tilt  86
+ 70 true  35 | kp_err 0.50 iou 0.39 | turn read  44 nod   8 tilt  86
+ 75 true  35 | kp_err 0.42 iou 0.32 | turn read  44 nod   5 tilt  84
+ 80 true  35 | kp_err 0.50 iou 0.41 | turn read  44 nod   4 tilt  83
+ 85 true  35 | kp_err 0.40 iou 0.36 | turn read  46 nod   5 tilt  83
+ 90 true  35 | kp_err 0.31 iou 0.36 | turn read  44 nod   6 tilt  84
+ 95 true  34 | kp_err 0.30 iou 0.42 | turn read  44 nod   7 tilt  84
+100 true  33 | kp_err 0.26 iou 0.35 | turn read  42 nod   7 tilt  83
+105 true  30 | kp_err 0.38 iou 0.38 | turn read  38 nod   6 tilt  83
+110 true  26 | kp_err 0.27 iou 0.45 | turn read  34 nod   8 tilt  84
+115 true  22 | kp_err 0.21 iou 0.50 | turn read  29 nod   7 tilt  84
+120 true  17 | kp_err 0.18 iou 0.51 | turn read  25 nod   8 tilt  84
+125 true  12 | kp_err 0.13 iou 0.49 | turn read  17 nod   9 tilt  85
+130 true   8 | kp_err 0.16 iou 0.50 | turn read  13 nod   9 tilt  86
+135 true   5 | kp_err 0.15 iou 0.52 | turn read   9 nod  10 tilt  88
+140 true   2 | kp_err 0.09 iou 0.56 | turn read   5 nod  11 tilt  90
+145 true   0 | kp_err 0.08 iou 0.55 | turn read   3 nod  10 tilt  90
+MEAN kp_err 0.30, iou 0.45, |turn read - true| 6.1 deg; upright stats {}
+=== lie_front on aequus-1.2.215-upright
+  0 true   0 | kp_err 0.04 iou 0.80 | turn read   1 nod   1 tilt   3
+  5 true   0 | kp_err 0.04 iou 0.80 | turn read   1 nod   0 tilt   3
+ 10 true   2 | kp_err 0.03 iou 0.81 | turn read   3 nod   2 tilt   2
+ 15 true   4 | kp_err 0.02 iou 0.80 | turn read   5 nod   3 tilt   3
+ 20 true   7 | kp_err 0.02 iou 0.80 | turn read   9 nod   3 tilt   2
+ 25 true  10 | kp_err 0.01 iou 0.79 | turn read  13 nod   3 tilt   4
+ 30 true  14 | kp_err 0.02 iou 0.80 | turn read  17 nod   3 tilt   4
+ 35 true  18 | kp_err 0.03 iou 0.79 | turn read  22 nod   3 tilt   4
+ 40 true  22 | kp_err 0.03 iou 0.79 | turn read  26 nod   1 tilt   5
+ 45 true  26 | kp_err 0.02 iou 0.77 | turn read  30 nod   0 tilt   5
+ 50 true  29 | kp_err 0.03 iou 0.76 | turn read  34 nod   2 tilt   7
+ 55 true  32 | kp_err 0.04 iou 0.76 | turn read  38 nod   4 tilt   8
+ 60 true  34 | kp_err 0.04 iou 0.75 | turn read  39 nod   6 tilt   9
+ 65 true  35 | kp_err 0.05 iou 0.75 | turn read  41 nod   8 tilt  10
+ 70 true  35 | kp_err 0.05 iou 0.75 | turn read  41 nod   9 tilt  11
+ 75 true  35 | kp_err 0.06 iou 0.75 | turn read  42 nod  10 tilt  11
+ 80 true  35 | kp_err 0.06 iou 0.75 | turn read  42 nod  10 tilt  12
+ 85 true  35 | kp_err 0.07 iou 0.76 | turn read  42 nod  10 tilt  11
+ 90 true  35 | kp_err 0.06 iou 0.75 | turn read  42 nod   9 tilt  11
+ 95 true  34 | kp_err 0.05 iou 0.75 | turn read  41 nod   8 tilt  10
+100 true  33 | kp_err 0.05 iou 0.75 | turn read  39 nod   6 tilt  10
+105 true  30 | kp_err 0.03 iou 0.76 | turn read  35 nod   3 tilt   8
+110 true  26 | kp_err 0.02 iou 0.76 | turn read  31 nod   2 tilt   6
+115 true  22 | kp_err 0.03 iou 0.77 | turn read  26 nod   0 tilt   5
+120 true  17 | kp_err 0.02 iou 0.79 | turn read  21 nod   1 tilt   5
+125 true  12 | kp_err 0.02 iou 0.79 | turn read  15 nod   2 tilt   4
+130 true   8 | kp_err 0.02 iou 0.78 | turn read  11 nod   3 tilt   3
+135 true   5 | kp_err 0.03 iou 0.78 | turn read   6 nod   4 tilt   2
+140 true   2 | kp_err 0.03 iou 0.79 | turn read   3 nod   3 tilt   2
+145 true   0 | kp_err 0.03 iou 0.80 | turn read   1 nod   3 tilt   2
+MEAN kp_err 0.04, iou 0.77, |turn read - true| 4.1 deg; upright stats {'looked': 30, 'refined': 30, 'turn_upright': 30}
+=== lie_frontdeg on aequus-1.2.214-cleanbite
+  0 true   0 | kp_err 0.11 iou 0.56 | turn read   3 nod   9 tilt  89
+  5 true   0 | kp_err 0.10 iou 0.55 | turn read   3 nod  11 tilt  90
+ 10 true   2 | kp_err 0.14 iou 0.56 | turn read   6 nod  12 tilt  90
+ 15 true   4 | kp_err 0.09 iou 0.55 | turn read   7 nod  12 tilt  91
+ 20 true   7 | kp_err 0.18 iou 0.55 | turn read  13 nod  12 tilt  91
+ 25 true  10 | kp_err 0.16 iou 0.54 | turn read  19 nod  12 tilt  91
+ 30 true  14 | kp_err 0.18 iou 0.51 | turn read  23 nod   9 tilt  92
+ 35 true  18 | kp_err 0.22 iou 0.50 | turn read  27 nod   9 tilt  91
+ 40 true  22 | kp_err 0.22 iou 0.45 | turn read  31 nod   8 tilt  90
+ 45 true  26 | kp_err 0.34 iou 0.43 | turn read  33 nod   8 tilt  90
+ 50 true  29 | kp_err 0.32 iou 0.37 | turn read  36 nod   6 tilt  88
+ 55 true  32 | kp_err 0.51 iou 0.32 | turn read  40 nod   5 tilt  88
+ 60 true  34 | kp_err 0.33 iou 0.30 | turn read  42 nod   5 tilt  86
+ 65 true  35 | kp_err 0.51 iou 0.30 | turn read  45 nod   7 tilt  87
+ 70 true  35 | kp_err 0.48 iou 0.37 | turn read  46 nod   5 tilt  85
+ 75 true  35 | kp_err 0.40 iou 0.33 | turn read  45 nod   5 tilt  83
+ 80 true  35 | kp_err 0.27 iou 0.29 | turn read  45 nod   5 tilt  83
+ 85 true  35 | kp_err 0.25 iou 0.31 | turn read  46 nod   5 tilt  83
+ 90 true  35 | kp_err 0.23 iou 0.39 | turn read  46 nod   7 tilt  84
+ 95 true  34 | kp_err 0.26 iou 0.37 | turn read  45 nod   6 tilt  83
+100 true  33 | kp_err 0.24 iou 0.44 | turn read  43 nod   7 tilt  85
+105 true  30 | kp_err 0.25 iou 0.38 | turn read  39 nod   5 tilt  84
+110 true  26 | kp_err 0.27 iou 0.41 | turn read  35 nod   8 tilt  85
+115 true  22 | kp_err 0.17 iou 0.47 | turn read  31 nod   8 tilt  86
+120 true  17 | kp_err 0.18 iou 0.47 | turn read  25 nod   7 tilt  86
+125 true  12 | kp_err 0.11 iou 0.51 | turn read  20 nod  10 tilt  87
+130 true   8 | kp_err 0.11 iou 0.50 | turn read  13 nod   9 tilt  88
+135 true   5 | kp_err 0.15 iou 0.48 | turn read   8 nod  10 tilt  89
+140 true   2 | kp_err 0.13 iou 0.50 | turn read   5 nod  11 tilt  89
+145 true   0 | kp_err 0.15 iou 0.53 | turn read   3 nod  10 tilt  89
+MEAN kp_err 0.24, iou 0.44, |turn read - true| 7.5 deg; upright stats {}
+=== lie_frontdeg on aequus-1.2.215-upright
+  0 true   0 | kp_err 0.03 iou 0.80 | turn read   0 nod   1 tilt   2
+  5 true   0 | kp_err 0.03 iou 0.79 | turn read   1 nod   1 tilt   3
+ 10 true   2 | kp_err 0.02 iou 0.80 | turn read   3 nod   2 tilt   3
+ 15 true   4 | kp_err 0.01 iou 0.82 | turn read   5 nod   2 tilt   3
+ 20 true   7 | kp_err 0.02 iou 0.81 | turn read   9 nod   3 tilt   3
+ 25 true  10 | kp_err 0.02 iou 0.80 | turn read  13 nod   3 tilt   2
+ 30 true  14 | kp_err 0.02 iou 0.80 | turn read  17 nod   3 tilt   4
+ 35 true  18 | kp_err 0.03 iou 0.79 | turn read  21 nod   2 tilt   5
+ 40 true  22 | kp_err 0.04 iou 0.78 | turn read  25 nod   1 tilt   5
+ 45 true  26 | kp_err 0.03 iou 0.76 | turn read  29 nod   0 tilt   6
+ 50 true  29 | kp_err 0.03 iou 0.77 | turn read  33 nod   1 tilt   6
+ 55 true  32 | kp_err 0.06 iou 0.75 | turn read  36 nod   4 tilt   8
+ 60 true  34 | kp_err 0.06 iou 0.75 | turn read  38 nod   6 tilt   9
+ 65 true  35 | kp_err 0.05 iou 0.75 | turn read  40 nod   7 tilt  10
+ 70 true  35 | kp_err 0.05 iou 0.75 | turn read  41 nod   9 tilt  12
+ 75 true  35 | kp_err 0.06 iou 0.75 | turn read  41 nod   9 tilt  12
+ 80 true  35 | kp_err 0.08 iou 0.75 | turn read  41 nod   9 tilt  12
+ 85 true  35 | kp_err 0.07 iou 0.76 | turn read  41 nod  10 tilt  12
+ 90 true  35 | kp_err 0.05 iou 0.76 | turn read  41 nod   9 tilt  11
+ 95 true  34 | kp_err 0.04 iou 0.75 | turn read  40 nod   8 tilt  10
+100 true  33 | kp_err 0.04 iou 0.76 | turn read  38 nod   6 tilt   9
+105 true  30 | kp_err 0.03 iou 0.76 | turn read  34 nod   4 tilt   7
+110 true  26 | kp_err 0.03 iou 0.75 | turn read  30 nod   2 tilt   6
+115 true  22 | kp_err 0.03 iou 0.76 | turn read  26 nod   0 tilt   7
+120 true  17 | kp_err 0.03 iou 0.77 | turn read  21 nod   1 tilt   6
+125 true  12 | kp_err 0.02 iou 0.78 | turn read  15 nod   1 tilt   4
+130 true   8 | kp_err 0.03 iou 0.78 | turn read  11 nod   3 tilt   4
+135 true   5 | kp_err 0.02 iou 0.77 | turn read   6 nod   4 tilt   3
+140 true   2 | kp_err 0.03 iou 0.78 | turn read   3 nod   4 tilt   4
+145 true   0 | kp_err 0.02 iou 0.78 | turn read   0 nod   4 tilt   3
+MEAN kp_err 0.04, iou 0.77, |turn read - true| 3.5 deg; upright stats {'looked': 30, 'refined': 30, 'turn_upright': 30}

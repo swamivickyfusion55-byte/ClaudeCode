@@ -1,7 +1,7 @@
 """v11.2.213 (SDOS-213): a head turning away from the camera, as test footage with a known pose on every frame (head3d.py: the public
 "Lee Perry-Smith" head scan, CC BY 3.0; no user media). The face goes from the camera to MAXYAW deg away and back - at 80-110 deg
 only a sliver of the face (10-20 %) is visible - with a slow nod and tilt, a slow camera drift and sensor noise.
-usage: make_turn.py OUT.mp4 [maxyaw=110] [frames=150] [side=1|-1] [roll=4] [deg=1]
+usage: make_turn.py OUT.mp4 [maxyaw=110] [minyaw=0] [frames=150] [side=1|-1] [roll=4] [rollbase=0] [deg=1]
 Ground truth OUT_gt.npz: yaw / pitch / roll per frame, the true 5 points (eyes, nose tip, mouth corners; also when hidden),
 'vis' = the share of the face visible (against the frontal view), 'a' = the visible face mask (half resolution), 'up' = the
 head's up direction in the picture (unit vector, at the face).  deg=1: also a phone-quality copy OUT with 'deg' (noise, blur, crf 30)."""
@@ -14,6 +14,8 @@ from insightface.app import FaceAnalysis
 OUT = sys.argv[1]
 KW = dict(a.split("=", 1) for a in sys.argv[2:])
 MAXY = float(KW.get("maxyaw", 110)); N = int(KW.get("frames", 150)); SIDE = float(KW.get("side", 1)); ROLL = float(KW.get("roll", 4))
+ROLLBASE = float(KW.get("rollbase", 0))     # v11.2.215: 90 = the head lying on its side (in-plane turn), -90 the other side
+MINY = float(KW.get("minyaw", 0))          # v11.2.215: the turn starts (and ends) here instead of facing the camera
 W, H = 1280, 720
 h = Head("/tmp/claude-0/head3d/LeePerrySmith.glb", "/tmp/claude-0/head3d/Map-COL.jpg")
 t1 = cv2.imread("/usr/local/lib/python3.11/dist-packages/insightface/data/images/t1.jpg")
@@ -66,9 +68,9 @@ for i in range(N):
         s = 1.0
     else:
         s = 0.5 + 0.5 * math.cos(math.pi * (i - n_out - n_hold) / max(1, N - n_out - n_hold - 1))
-    yaw = SIDE * MAXY * s
+    yaw = SIDE * (MINY + (MAXY - MINY) * s)
     pitch = 5.0 * math.sin(i / 17.0)
-    roll = ROLL * math.sin(i / 23.0 + 0.7)
+    roll = ROLLBASE + ROLL * math.sin(i / 23.0 + 0.7)
     cx = 640 + 30 * math.sin(i / 29.0); cy = 420 + 10 * math.cos(i / 31.0); hp = HP * (1.0 + 0.04 * math.sin(i / 37.0))
     im, cov, idb = h.render(yaw, pitch, roll, W, H, (cx, cy), hp, bg)
     im = np.clip(im.astype(np.int16) + rng.integers(-3, 4, im.shape, dtype=np.int16), 0, 255).astype(np.uint8)
