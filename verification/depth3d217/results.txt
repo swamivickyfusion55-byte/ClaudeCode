@@ -13,3 +13,11 @@ v11.2.218 (depth look, no bars):
   Ultra, effect_3d=look_depth, end to end: job 233.1 s; 3D pass 28.1 s (90 frames, people found on 90, 297 ms per frame); message "3D: depth look + motion"
   edges: no rim of the people's colours around them (the background is blurred with the people taken out: a normalised blur) - sheet_depth_look.jpg (close-up of the hair), sheet_depth_look_sharp_background.jpg
 Kotlin: app 1.2.67 against 1.2.66 - no new compile error (1852 / 1852)
+
+After 11.2.218 was shared (edge cases; fixed in v11.2.219):
+  empty scene (40 frames): mask mean 0.084, no pixel over 0.5 - 218 counted it as people (mean test); 219: people found on 80 of 120 frames (kiss 40 + group 40), empty left as filmed
+  hard cuts (2): taken at once in both
+  people leaving (cross-fade to an empty scene; fx_delta.py, largest frame-to-frame change of mean |out-in|):
+     218 look 6.70 (a jump halfway through the fade)  ->  219 look 2.23, look_depth 1.92; popout_depth 0.62 throughout
+  ordinary clip (job output, look): largest change 0.41
+  effect off: 218 output identical to 217 (0 of 90 frames differ)
