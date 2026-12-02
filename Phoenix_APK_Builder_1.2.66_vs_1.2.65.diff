@@ -1,0 +1,174 @@
+diff -ruN Phoenix_APK_Builder_1.2.65_PhNames/src/CHANGELOG.md Phoenix_APK_Builder_1.2.66_Depth3D/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.65_PhNames/src/CHANGELOG.md	2026-12-02 14:34:47.944011513 +0000
++++ Phoenix_APK_Builder_1.2.66_Depth3D/src/CHANGELOG.md	2026-12-02 15:07:42.376066097 +0000
+@@ -1,3 +1,14 @@
++# v1.2.66 - 3D effect without glasses (Ultra)
++
++- **Asked:** "an option which gives 3D effect to the video ... the human characters appear to be 3d, without wearing the special
++  glasses"; chosen: pop-out, depth motion, both, and none; Ultra only.
++- **Changes:** `PhoenixOptions.effect3d` ("None" by default); a "3D effect (no glasses)" dropdown under Quality, shown only with
++  Ultra, with a one-line description of the chosen effect; `optionsJson` sends `effect_3d` = popout / depth / popout_depth on
++  Ultra only (nothing for None or another tier). The effect is made by the Space (v11.2.217, depth3d.py).
++- **Checked here:** every source compiled with the Kotlin 2.0.21 compiler against 1.2.65's: no new error other than the ones that
++  follow from Android types the sandbox has no definitions for.
++- **Not checked here:** a Gradle / Android build and the app on a phone.
++
+ # v1.2.65 - Ph_ file names; woman / man tags shown and correctable; Redo part keeps the tags
+ 
+ - **Asked:** "shorten the output video naming convention, start with Ph instead of Phoenix" (asked earlier and not done: the
+diff -ruN Phoenix_APK_Builder_1.2.65_PhNames/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.66_Depth3D/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.65_PhNames/src/app/build.gradle.kts	2026-12-02 14:34:47.916557529 +0000
++++ Phoenix_APK_Builder_1.2.66_Depth3D/src/app/build.gradle.kts	2026-12-02 15:07:42.353204861 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 185
+-        versionName = "1.2.65"
++        versionCode = 186
++        versionName = "1.2.66"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt
+--- Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt	2026-12-02 14:30:18.349996643 +0000
++++ Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt	2026-12-02 15:07:27.305148935 +0000
+@@ -21,6 +21,8 @@
+     val deviceMode: String = "CPU only",
+     val primarySlot: String = "Auto",
+     val smoothMotion: String = "Off",
++    // 1.2.66: 3D look without glasses (Space v11.2.217+, Ultra only): "None", "Pop-out frame", "Depth motion", "Pop-out + depth motion"
++    val effect3d: String = "None",
+     // 1.2.30: lower-belly clear skin (Space v11.2.110+): every tattoo or mark from below the navel to the waist line removed, skin evened
+     val bellyClear: Boolean = false,
+     // 1.2.31: the band's length and breadth (Space v11.2.111+), x0.5 - x1.5
+diff -ruN Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-02 14:31:27.025852428 +0000
++++ Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-02 15:07:27.305855266 +0000
+@@ -692,6 +692,22 @@
+         Dropdown("Quality", listOf("Fast", "Balanced", "Optimized", "Best", "Ultra"), vm.options.quality) { v ->
+             vm.updateOptions { it.copy(quality = v) }
+         }
++        // 1.2.66: the 3D look - offered with Ultra only (Space v11.2.217+)
++        if (vm.options.quality == "Ultra") {
++            Dropdown("3D effect (no glasses)", PhoenixViewModel.EFFECT_3D_CHOICES, vm.options.effect3d) { v ->
++                vm.updateOptions { it.copy(effect3d = v) }
++            }
++            if (vm.options.effect3d != "None") {
++                Text(
++                    when (vm.options.effect3d) {
++                        "Pop-out frame" -> "Two thin white bars stand over the video; the people are drawn in front of them, so they seem to step out of the screen."
++                        "Depth motion" -> "The view sways gently; the people move against the background, as in a 3D scene."
++                        else -> "Both: the gentle sway, and the people stepping in front of the white bars."
++                    } + " Added after the swap (a little extra time); needs Space v11.2.217 or newer.",
++                    color = Muted, fontSize = 11.sp
++                )
++            }
++        }
+         Dropdown("Face restoration", listOf("None", "GPEN + Cinematic", "Cinematic (clarity + smooth)", "GFPGAN"), vm.options.enhancer) { v ->
+             vm.updateOptions { it.copy(enhancer = v) }
+         }
+diff -ruN Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-02 14:31:27.027358556 +0000
++++ Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-02 15:07:42.335908519 +0000
+@@ -54,6 +54,8 @@
+     companion object {
+         const val DEFAULT_SPACE = "https://swamivicky-swamitechgradio2.hf.space"
+         const val DEFAULT_ENDPOINT = "phoenix_submit_video"
++        /** 1.2.66: the 3D effect's choices (Ultra only). */
++        val EFFECT_3D_CHOICES = listOf("None", "Pop-out frame", "Depth motion", "Pop-out + depth motion")
+         const val MAX_SPACES = 21
+         /** 1.2.59: video uploads running at the same time (each to its own Space). */
+         const val VIDEO_UPLOADS_AT_ONCE = 3
+@@ -2967,6 +2969,14 @@
+         return if (partCount > 1) "Ph_${jobId}-${partIndex + 1}.mp4" else "Ph_${jobId}.mp4"
+     }
+ 
++    /** 1.2.66: the 3D choice -> the Space's settings.effect_3d (null = none). */
++    private fun effect3dKey(choice: String): String? = when (choice) {
++        "Pop-out frame" -> "popout"
++        "Depth motion" -> "depth"
++        "Pop-out + depth motion" -> "popout_depth"
++        else -> null
++    }
++
+     private fun optionsJson(
+         trimStartPct: Int = options.trimStart,
+         trimEndPct: Int = options.trimEnd,
+@@ -2996,6 +3006,8 @@
+         put("face_mode", effectiveFaceMode)
+         put("enhance_scope", options.enhanceScope); put("device_mode", options.deviceMode)
+         put("primary_slot", options.primarySlot); put("smooth_motion", options.smoothMotion)
++        // 1.2.66: the 3D look, Ultra only (an older Space ignores the key)
++        if (options.quality == "Ultra") effect3dKey(options.effect3d)?.let { put("effect_3d", it) }
+         val sexArr = org.json.JSONArray()
+         sexes.forEach { g -> if (g == null) sexArr.put(org.json.JSONObject.NULL) else sexArr.put(g) }
+         put("person_gender", sexArr)
+--- Phoenix_APK_Builder_1.2.65_PhNames/app.py	2026-12-02 14:34:47.937251925 +0000
++++ Phoenix_APK_Builder_1.2.66_Depth3D/app.py	2026-12-02 15:07:42.372077224 +0000
+@@ -10,7 +10,7 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.65"
++VER = "1.2.66"
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+ INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
+@@ -105,7 +105,7 @@
+ 
+     started = time.time()
+     header = [
+-        "=== Phoenix Mobile 1.2.65 build ===",
++        "=== Phoenix Mobile 1.2.66 build ===",
+         _env_report(),
+         "",
+         "=== Launching build.sh ===",
+@@ -162,7 +162,7 @@
+     if apk_out is None:
+         yield (
+             log,
+-            "**Build reported success but PhnxMobile-1.2.65-debug.apk was not produced.** "
++            "**Build reported success but PhnxMobile-1.2.66-debug.apk was not produced.** "
+             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
+             None,
+             None,
+@@ -185,10 +185,10 @@
+             info = fh.read().strip()
+     except OSError:
+         pass
+-    if info and ("1.2.65" not in info or "versionCode 185" not in info):
++    if info and ("1.2.66" not in info or "versionCode 186" not in info):
+         yield (
+             log,
+-            "**Not offering this file.** It is not versionCode 185 (1.2.65). "
++            "**Not offering this file.** It is not versionCode 186 (1.2.66). "
+             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
+             + info + "\n```",
+             None,
+@@ -297,12 +297,12 @@
+     yield "\n".join(lines)
+ 
+ 
+-with gr.Blocks(title="Phoenix Mobile 1.2.65 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
++with gr.Blocks(title="Phoenix Mobile 1.2.66 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.65</h1>"
+-        "<p>versionCode 185. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
++        "<div id='phx-head'><h1>Phoenix Mobile 1.2.66</h1>"
++        "<p>versionCode 186. 3D effect without glasses on Ultra: Pop-out frame, Depth motion, or both (needs Space v11.2.217). Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
+         "Tap draws a free shape on the dark patch, at most 4 square inches. "
+-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.65-debug.apk</a>.</p></div>"
++        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.66-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
+@@ -380,7 +380,7 @@
+     def phoenix_apk(request: Request):
+         path = _official_apk()
+         if path is None:
+-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.65-debug.apk yet. Press Build APK first.")
++            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.66-debug.apk yet. Press Build APK first.")
+         size = os.path.getsize(path)
+         name = os.path.basename(path)
+         common = {

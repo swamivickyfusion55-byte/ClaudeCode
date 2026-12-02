@@ -1,0 +1,279 @@
+"""v11.2.217 (SDOS-217): a 3D look for the finished video, seen without glasses (Ultra only; the app's "3D effect").
+
+A flat screen cannot show two different pictures to the two eyes, so true stereo needs glasses or a 3D screen. What it can show
+is depth the eye reads from motion and overlap. Two effects, alone or together:
+
+  popout  "pop-out frame": two thin white bars stand over the picture; the people are cut out and drawn in front of the bars,
+          so they seem to step out of the screen (the bars are the screen's plane, the people in front of it).
+  depth   "depth motion" (2.5D): each frame gets a depth - the people near, the background far, and the lower part of the
+          background (the floor) nearer than the top - and the view sways gently from side to side: near things shift more
+          than far ones (motion parallax), as when the head moves in front of a real scene.
+  popout_depth  both: the sway, then the bars over the swayed picture.
+
+The people are found by MediaPipe's multiclass selfie segmenter (the same model the Skin tone step uses, skin_tone.py): every
+class but background is a person. Its mask is refined along the picture's own edges (guided filter) and steadied over time
+(a mask that changes a little follows slowly; a large change - a new shot, a fast move - is followed at once). Without the
+model nothing is changed (the job is delivered as it is, and the log says why).
+
+Colour: frames are read and written by ffmpeg with the BT.709 matrix both ways (as the job's own encoder writes them), so
+the pass adds only the codec's own noise (swscale's accurate rounding: without it the round trip came out 2 levels darker). The audio is copied as it is.
+"""
+import json
+import logging
+import math
+import os
+import subprocess
+import time
+
+import cv2
+import numpy as np
+
+MODES = ("none", "popout", "depth", "popout_depth")
+P = {
+    "work_long": 640,        # the masks and the depth are made at this long side (then scaled to the frame)
+    "bar_x": (0.30, 0.70),   # the bars' centres (share of the width)
+    "bar_w": 0.013,          # the bars' width (share of the width; at least 4 px)
+    "bar_level": 245,        # the bars' grey level (white, not glaring)
+    "person_min": 0.004,     # a mask covering less than this share of the frame is nobody (the bars are drawn plainly)
+    "mask_follow": 0.55,     # a mask changing a little follows at this rate per frame ...
+    "mask_jump": 0.18,       # ... a change of this much (mean over the frame) is followed at once
+    "guide_eps": 0.004,      # the guided filter's smoothness (0-1 grey levels squared)
+    "sway_amp": 0.016,       # the sway: near against far, at most this share of the width ...
+    "sway_period": 4.0,      # ... once to each side and back in this many seconds
+    "sway_vert": 0.30,       # ... with this much of it up and down (a slow ellipse)
+    "depth_floor": 0.35,     # the background's depth from top (0) to bottom (this much)
+    "depth_person": 1.0,     # the people's depth
+    "depth_focus": 0.45,     # the depth that stays still (the screen's plane): people move one way, the far background the other
+    "depth_blur": 0.018,     # the depth is softened over this share of the width (no tearing at the people's outline)
+    "zoom": 1.035,           # a slight zoom so the sway never shows the frame's border
+    "crf": "18", "preset": "faster",
+}
+
+
+def parse_mode(v):
+    """The app's setting -> one of MODES ("none" for anything unknown)."""
+    if v is None:
+        return "none"
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        i = int(v)
+        return MODES[i] if 0 <= i < len(MODES) else "none"
+    s = str(v).strip().lower().replace("-", "").replace(" ", "").replace("_", "")
+    return {"": "none", "none": "none", "off": "none", "0": "none",
+            "popout": "popout", "popoutframe": "popout", "1": "popout",
+            "depth": "depth", "depthmotion": "depth", "2.5d": "depth", "25d": "depth", "2": "depth",
+            "popoutdepth": "popout_depth", "popout+depth": "popout_depth", "depthpopout": "popout_depth",
+            "both": "popout_depth", "3": "popout_depth"}.get(s, "none")
+
+
+def _seg_bg(rgb256):
+    """256x256 RGB -> the background chance (float32 0-1), or None without the model (skin_tone's segmenter)."""
+    try:
+        import skin_tone as _ST
+        r = _ST._skin_prob(rgb256)
+        return None if r is None else r[1]
+    except Exception as e:
+        logging.debug("3D: segmenter failed: %s", e)
+        return None
+
+
+def _guided(guide_gray, src, r, eps):
+    try:
+        return cv2.ximgproc.guidedFilter(guide_gray, src, r, eps)
+    except Exception:
+        # (no contrib build: a plain guided filter with box means)
+        I = guide_gray.astype(np.float32)
+        p = src.astype(np.float32)
+        k = (2 * r + 1, 2 * r + 1)
+        mI, mp_ = cv2.blur(I, k), cv2.blur(p, k)
+        cIp = cv2.blur(I * p, k) - mI * mp_
+        vI = cv2.blur(I * I, k) - mI * mI
+        a = cIp / (vI + eps)
+        b = mp_ - a * mI
+        return cv2.blur(a, k) * I + cv2.blur(b, k)
+
+
+class Effect3D:
+    """Frame by frame: apply(frame_bgr, index) -> frame_bgr. fps sets the sway's speed."""
+
+    def __init__(self, mode, width, height, fps):
+        self.mode = parse_mode(mode)
+        self.W, self.H, self.fps = int(width), int(height), float(fps or 30.0)
+        s = P["work_long"] / float(max(self.W, self.H))
+        self.w, self.h = max(16, int(round(self.W * min(1.0, s)))), max(16, int(round(self.H * min(1.0, s))))
+        self.prev = None
+        self.stats = {"frames": 0, "person_frames": 0, "no_model": 0, "jumps": 0, "ms": 0.0}
+        yy, xx = np.mgrid[0:self.H, 0:self.W].astype(np.float32)
+        self.xx, self.yy = xx, yy
+        self.floor = (yy / max(1.0, self.H - 1.0)) * float(P["depth_floor"])
+        bw = max(4, int(round(P["bar_w"] * self.W)))
+        self.bars = np.zeros((self.H, self.W), np.float32)
+        for c in P["bar_x"]:
+            x0 = int(round(c * self.W - bw / 2.0))
+            self.bars[:, max(0, x0):min(self.W, x0 + bw)] = 1.0
+
+    # --- the people ---------------------------------------------------------------------------------------------------
+    def person_alpha(self, frame):
+        """The people's alpha (H x W float32 0-1), or None without the segmenter."""
+        small = cv2.resize(frame, (self.w, self.h), interpolation=cv2.INTER_AREA)
+        side = max(self.w, self.h)
+        sq = np.zeros((side, side, 3), np.uint8)
+        oy, ox = (side - self.h) // 2, (side - self.w) // 2
+        sq[oy:oy + self.h, ox:ox + self.w] = small
+        rgb = cv2.cvtColor(cv2.resize(sq, (256, 256), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
+        bg = _seg_bg(rgb)
+        if bg is None:
+            self.stats["no_model"] += 1
+            return None
+        m = 1.0 - cv2.resize(bg.astype(np.float32), (side, side), interpolation=cv2.INTER_LINEAR)
+        m = np.clip(m[oy:oy + self.h, ox:ox + self.w], 0.0, 1.0)
+        g = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+        m = np.clip(_guided(g, m, max(2, int(round(0.012 * self.w))), float(P["guide_eps"])), 0.0, 1.0)
+        if self.prev is not None and self.prev.shape == m.shape:
+            if float(np.abs(m - self.prev).mean()) >= float(P["mask_jump"]):
+                self.stats["jumps"] += 1                    # a new shot or a fast move: at once
+            else:
+                a = float(P["mask_follow"])
+                m = a * m + (1.0 - a) * self.prev
+        self.prev = m
+        return cv2.resize(m, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+
+    # --- the sway -------------------------------------------------------------------------------------------------------
+    def _maps(self, alpha, index):
+        d = self.floor.copy()
+        if alpha is not None:
+            d = np.maximum(d, alpha * float(P["depth_person"]))
+        k = max(3, int(round(P["depth_blur"] * self.W)) | 1)
+        d = cv2.GaussianBlur(d, (0, 0), k / 2.0)
+        ph = 2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["sway_period"])
+        A = float(P["sway_amp"]) * self.W
+        rel = d - float(P["depth_focus"])
+        dx = A * math.sin(ph) * rel
+        dy = A * float(P["sway_vert"]) * math.sin(ph + math.pi / 2.0) * rel
+        z = float(P["zoom"])
+        cx, cy = (self.W - 1) / 2.0, (self.H - 1) / 2.0
+        mx = (cx + (self.xx - cx) / z - dx).astype(np.float32)
+        my = (cy + (self.yy - cy) / z - dy).astype(np.float32)
+        return mx, my
+
+    def apply(self, frame, index):
+        t0 = time.time()
+        self.stats["frames"] += 1
+        if self.mode == "none":
+            return frame
+        alpha = self.person_alpha(frame)
+        if alpha is None:
+            return frame
+        present = float(alpha.mean()) >= float(P["person_min"])
+        self.stats["person_frames"] += int(present)
+        out = frame
+        if self.mode in ("depth", "popout_depth"):
+            mx, my = self._maps(alpha if present else None, index)
+            out = cv2.remap(frame, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            alpha = cv2.remap(alpha, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        if self.mode in ("popout", "popout_depth"):
+            cover = self.bars * (1.0 - (alpha if present else 0.0))          # the bars, except where a person stands
+            c = cover[:, :, None]
+            out = (out.astype(np.float32) * (1.0 - c) + float(P["bar_level"]) * c).astype(np.uint8)
+        self.stats["ms"] += (time.time() - t0) * 1000.0
+        return out
+
+    def summary(self):
+        s = self.stats
+        return ("3D (%s): %d frames, people found on %d; %d large mask changes followed at once; %.0f ms per frame%s"
+                % (self.mode, s["frames"], s["person_frames"], s["jumps"], s["ms"] / max(1, s["frames"]),
+                   "; SEGMENTER UNAVAILABLE on %d frames - those frames are unchanged" % s["no_model"] if s["no_model"] else ""))
+
+
+def _probe(path):
+    cap = cv2.VideoCapture(path)
+    try:
+        w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0) or 30.0
+        n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    finally:
+        cap.release()
+    return w, h, fps, n
+
+
+def apply_file(src, dst, mode, cancel=None, progress=None, ffmpeg="ffmpeg"):
+    """The finished video src -> dst with the 3D effect (audio copied). Returns a summary dict. Raises on failure (the
+    caller keeps src). cancel(): True stops it (RuntimeError); progress(done, total)."""
+    mode = parse_mode(mode)
+    w, h, fps, n = _probe(src)
+    if w <= 0 or h <= 0:
+        raise RuntimeError("3D: could not read %s" % src)
+    eff = Effect3D(mode, w, h, fps)
+    dec = subprocess.Popen([ffmpeg, "-v", "error", "-i", src, "-map", "0:v:0",
+                            "-vf", "scale=in_color_matrix=bt709:in_range=tv:flags=accurate_rnd+full_chroma_int,format=bgr24",
+                            "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    enc = subprocess.Popen([ffmpeg, "-y", "-v", "error",
+                            "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "%dx%d" % (w, h), "-r", "%.6f" % fps, "-i", "pipe:0",
+                            "-i", src, "-map", "0:v:0", "-map", "1:a:0?",
+                            "-c:v", "libx264", "-crf", P["crf"], "-preset", P["preset"], "-threads", "2",
+                            "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p",
+                            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+                            "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", dst],
+                           stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    size = w * h * 3
+    i = 0
+    t0 = time.time()
+    try:
+        while True:
+            buf = dec.stdout.read(size)
+            if not buf or len(buf) < size:
+                break
+            if cancel is not None and cancel():
+                raise RuntimeError("3D: cancelled")
+            fr = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+            enc.stdin.write(np.ascontiguousarray(eff.apply(fr, i)).tobytes())
+            i += 1
+            if progress is not None and (i % 15 == 0):
+                try:
+                    progress(i, n)
+                except Exception:
+                    pass
+        enc.stdin.close()
+        err = enc.stderr.read().decode("utf-8", "replace")
+        if enc.wait() != 0 or not os.path.isfile(dst) or os.path.getsize(dst) == 0:
+            raise RuntimeError("3D: the encoder failed: %s" % err.strip()[-300:])
+    except Exception:
+        for p in (dec, enc):
+            try:
+                p.kill()
+            except Exception:
+                pass
+        try:
+            if os.path.isfile(dst):
+                os.remove(dst)
+        except Exception:
+            pass
+        raise
+    finally:
+        try:
+            dec.stdout.close()
+        except Exception:
+            pass
+        try:
+            dec.wait(timeout=10)
+        except Exception:
+            pass
+    if i == 0:
+        raise RuntimeError("3D: no frames read from %s" % src)
+    if eff.stats["frames"] and eff.stats["no_model"] == eff.stats["frames"]:
+        raise RuntimeError("3D: the person segmenter is unavailable (%s)" % _seg_state())
+    return {"mode": mode, "frames": i, "seconds": round(time.time() - t0, 1), "summary": eff.summary()}
+
+
+def _seg_state():
+    try:
+        import skin_tone as _ST
+        return _ST._STATE.get("skin") or "not loaded"
+    except Exception as e:
+        return str(e)
+
+
+if __name__ == "__main__":
+    import sys
+    logging.basicConfig(level=logging.INFO)
+    print(json.dumps(apply_file(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "popout")))
