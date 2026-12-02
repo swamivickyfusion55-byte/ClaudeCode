@@ -1,0 +1,68 @@
+diff -ruN Phoenix_APK_Builder_1.2.66_Depth3D/src/CHANGELOG.md Phoenix_APK_Builder_1.2.67_DepthLook/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.66_Depth3D/src/CHANGELOG.md	2026-12-02 15:07:42.376066097 +0000
++++ Phoenix_APK_Builder_1.2.67_DepthLook/src/CHANGELOG.md	2026-12-02 17:39:20.505115386 +0000
+@@ -1,3 +1,12 @@
++# v1.2.67 - 3D without bars (Depth look)
++
++- **Asked:** "Can this effect be created without the bar?" - then: build the depth look, alone and with the motion.
++- **Changes:** two more choices, "Depth look (no bars)" (`effect_3d` = `look`) and "Depth look + motion (no bars)"
++  (`look_depth`), with their one-line descriptions; Ultra only as before. Needs Space v11.2.218.
++- **Checked here:** every source compiled with the Kotlin 2.0.21 compiler against 1.2.66's: no new error other than the ones
++  that follow from Android types the sandbox has no definitions for.
++- **Not checked here:** a Gradle / Android build and the app on a phone.
++
+ # v1.2.66 - 3D effect without glasses (Ultra)
+ 
+ - **Asked:** "an option which gives 3D effect to the video ... the human characters appear to be 3d, without wearing the special
+diff -ruN Phoenix_APK_Builder_1.2.66_Depth3D/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.67_DepthLook/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.66_Depth3D/src/app/build.gradle.kts	2026-12-02 15:07:42.353204861 +0000
++++ Phoenix_APK_Builder_1.2.67_DepthLook/src/app/build.gradle.kts	2026-12-02 17:39:20.485203224 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 186
+-        versionName = "1.2.66"
++        versionCode = 187
++        versionName = "1.2.67"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-02 15:07:27.305855266 +0000
++++ Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-02 17:39:20.473273898 +0000
+@@ -702,8 +702,11 @@
+                     when (vm.options.effect3d) {
+                         "Pop-out frame" -> "Two thin white bars stand over the video; the people are drawn in front of them, so they seem to step out of the screen."
+                         "Depth motion" -> "The view sways gently; the people move against the background, as in a 3D scene."
++                        "Depth look (no bars)" -> "No lines on the picture: the background a little softer and darker, with a faint shadow behind the people, so they stand forward of it."
++                        "Depth look + motion (no bars)" -> "The depth look with the gentle sway: the strongest 3D without any lines on the picture."
+                         else -> "Both: the gentle sway, and the people stepping in front of the white bars."
+-                    } + " Added after the swap (a little extra time); needs Space v11.2.217 or newer.",
++                    } + " Added after the swap (a little extra time); needs Space v11.2.217 or newer" +
++                        (if (vm.options.effect3d.startsWith("Depth look")) " (v11.2.218 for the depth look)." else "."),
+                     color = Muted, fontSize = 11.sp
+                 )
+             }
+diff -ruN Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.66_Depth3D/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-02 15:07:42.335908519 +0000
++++ Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-02 17:39:20.472092071 +0000
+@@ -55,7 +55,8 @@
+         const val DEFAULT_SPACE = "https://swamivicky-swamitechgradio2.hf.space"
+         const val DEFAULT_ENDPOINT = "phoenix_submit_video"
+         /** 1.2.66: the 3D effect's choices (Ultra only). */
+-        val EFFECT_3D_CHOICES = listOf("None", "Pop-out frame", "Depth motion", "Pop-out + depth motion")
++        val EFFECT_3D_CHOICES = listOf("None", "Depth look (no bars)", "Depth look + motion (no bars)", "Depth motion",
++            "Pop-out frame", "Pop-out + depth motion")     // 1.2.67: the depth looks, without bars
+         const val MAX_SPACES = 21
+         /** 1.2.59: video uploads running at the same time (each to its own Space). */
+         const val VIDEO_UPLOADS_AT_ONCE = 3
+@@ -2974,6 +2975,8 @@
+         "Pop-out frame" -> "popout"
+         "Depth motion" -> "depth"
+         "Pop-out + depth motion" -> "popout_depth"
++        "Depth look (no bars)" -> "look"                      // 1.2.67 (Space v11.2.218+)
++        "Depth look + motion (no bars)" -> "look_depth"
+         else -> null
+     }
+ 

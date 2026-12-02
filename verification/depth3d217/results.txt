@@ -7,3 +7,9 @@ Colour (cmp709.py, a v11.2.215 job output through the pass with the effect off):
   before the accurate-rounding fix: -2.32 / -1.81 / -2.19 (2 levels darker)
 Per-frame cost on a 720p job output (120 frames): popout 150 ms, depth 164 ms, both 202 ms
 Kotlin: app 1.2.66 against 1.2.65 - no new compile error (1852 / 1852, all from Android types absent in the sandbox)
+
+v11.2.218 (depth look, no bars):
+  per-frame cost on the 720p job output: look 310 ms, look_depth 264 ms (bar clip, look: 240 ms)
+  Ultra, effect_3d=look_depth, end to end: job 233.1 s; 3D pass 28.1 s (90 frames, people found on 90, 297 ms per frame); message "3D: depth look + motion"
+  edges: no rim of the people's colours around them (the background is blurred with the people taken out: a normalised blur) - sheet_depth_look.jpg (close-up of the hair), sheet_depth_look_sharp_background.jpg
+Kotlin: app 1.2.67 against 1.2.66 - no new compile error (1852 / 1852)
