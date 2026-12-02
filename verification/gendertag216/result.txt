@@ -1,0 +1,4 @@
+detect_message_test.py on v11.2.216 (real buffalo_l models, CPU):
+  src_a.jpg | src_b.jpg side by side (a woman, then a man):  Frame 0/1 · found 2 face(s) · sex=F,M     crops: 2
+  insightface t1.jpg (group photo, 6 people; the 4 leftmost):  Frame 0/1 · found 4 face(s) · sex=F,F,M,M crops: 4
+The app (1.2.62+) reads "sex=..." (PhoenixViewModel.parseSex) and 1.2.65 keeps it out of the status line.

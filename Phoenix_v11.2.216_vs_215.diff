@@ -1,0 +1,77 @@
+diff -ruN -x __pycache__ v11.2.215_Upright/SDOS-216_GenderTag.md v11.2.216_GenderTag/SDOS-216_GenderTag.md
+--- v11.2.215_Upright/SDOS-216_GenderTag.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.216_GenderTag/SDOS-216_GenderTag.md	2026-12-02 14:35:10.750799057 +0000
+@@ -0,0 +1,26 @@
++# SDOS-216 — GenderTag: face detection sends each face's woman / man reading to the app
++
++**Pack:** v11.2.216, built on v11.2.215. Engine `aequus-1.2.216-gendertag`. One change, in `phoenix_api_adapter.py`.
++
++**Asked:** "the male female tagging in the identified photos, and its correction is required."
++
++## What was wrong
++The app (since 1.2.62) draws an F / M letter under each face found by Detect, which the user can tap to correct. The letters
++come from the Space's detect reply: the app looks for `sex=F,M,...` in its message. The Space never sent it. Its message was
++only `Frame i/n · found k face(s)`. So the app had no reading: no letter was drawn, and tapping did nothing (the app returned
++when there was no reading).
++
++## The change
++`api_detect_video_frame` appends ` · sex=` and one letter per face, in the order of the crops: F (woman), M (man) or ? (no
++reading). The reading is the job's own (insightface `genderage`, `_det_gender`), from the same detection that makes the crops.
++Nothing else changes: the job, its identity rules and its output are as in 11.2.215.
++
++## Test (real models)
++| picture | message |
++|---|---|
++| a woman and a man side by side (the bench's public test photos) | `Frame 0/1 · found 2 face(s) · sex=F,M` |
++| insightface's `t1.jpg` group photo (4 leftmost faces) | `Frame 0/1 · found 4 face(s) · sex=F,F,M,M` |
++
++(`verification/gendertag216`.) With app 1.2.65 the letters show, can be corrected by a tap, and are sent with the job as
++`person_gender` (each slot's tag is shown on its tile too). An older app ignores the extra text after `found k face(s)`.
++The reading can be wrong on a side view, a child or a heavily made-up face. That is why the tap to correct exists.
+diff -ruN -x __pycache__ v11.2.215_Upright/config.py v11.2.216_GenderTag/config.py
+--- v11.2.215_Upright/config.py	2026-11-30 02:00:38.710237761 +0000
++++ v11.2.216_GenderTag/config.py	2026-12-02 14:31:47.433240477 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.215"
+-BUILD = "Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.216"
++BUILD = "GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN -x __pycache__ v11.2.215_Upright/phoenix_api_adapter.py v11.2.216_GenderTag/phoenix_api_adapter.py
+--- v11.2.215_Upright/phoenix_api_adapter.py	2026-11-30 01:02:37.075494750 +0000
++++ v11.2.216_GenderTag/phoenix_api_adapter.py	2026-12-02 14:31:47.430786971 +0000
+@@ -844,6 +844,17 @@
+         while len(crops) < 4:
+             crops.append(None)
+         msg = f"Frame {idx}/{total} · found {len(faces)} face(s)"
++        # v11.2.216 (SDOS-216): each face's woman / man reading, in the order of the crops ("sex=F,M"; ? = no reading). The app
++        # (1.2.62+) shows it as a letter under each detected face, which the user can tap to correct, and sends it back with the job
++        # as person_gender. It was never sent before: the app had nothing to show and the letters did not appear.
++        if faces:
++            def _letter(f):
++                try:
++                    g = cp._E._det_gender(f)
++                except Exception:
++                    g = None
++                return "F" if g == 0 else ("M" if g == 1 else "?")
++            msg += " · sex=" + ",".join(_letter(f) for f in faces)
+         return (
+             _jpeg_rgb(annotated, "frame"),
+             msg,
+diff -ruN -x __pycache__ v11.2.215_Upright/swap_engine.py v11.2.216_GenderTag/swap_engine.py
+--- v11.2.215_Upright/swap_engine.py	2026-11-30 01:33:12.328962112 +0000
++++ v11.2.216_GenderTag/swap_engine.py	2026-12-02 14:31:47.432872096 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.215-upright"
++ENGINE_VERSION = "aequus-1.2.216-gendertag"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 

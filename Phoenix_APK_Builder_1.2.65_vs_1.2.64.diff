@@ -1,0 +1,401 @@
+diff -ruN Phoenix_APK_Builder_1.2.64_RedoFaces/src/CHANGELOG.md Phoenix_APK_Builder_1.2.65_PhNames/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.64_RedoFaces/src/CHANGELOG.md	2026-11-30 00:55:02.510924540 +0000
++++ Phoenix_APK_Builder_1.2.65_PhNames/src/CHANGELOG.md	2026-12-02 14:34:47.944011513 +0000
+@@ -1,3 +1,21 @@
++# v1.2.65 - Ph_ file names; woman / man tags shown and correctable; Redo part keeps the tags
++
++- **Asked:** "shorten the output video naming convention, start with Ph instead of Phoenix" (asked earlier and not done: the
++  1.2.62 change renamed the APK file, not the videos) and "the male female tagging in the identified photos, and its correction".
++- **Names (PhoenixViewModel.kt, SplitLogic.kt):** results are saved as `Ph_<job>.mp4` / `Ph_<job>-<part>.mp4`, merges as
++  `Ph_merged_<split>.mp4`, images as `Ph_Image_<time>.jpg`; History cards `Ph <job>`. Files saved before are looked up by the
++  name stored on their card, so they are still found.
++- **Woman / man tags:** the Space never sent its F / M reading with the detected faces (fixed in Space v11.2.216: the detect
++  message carries `sex=F,M,...`), so `detectedSex` stayed empty: no letter was drawn and `flipDetectedSex` returned at once.
++  Now every detected face shows F, M or ? and a tap sets it (? -> F -> M -> F), updating any slot it was sent to; each filled
++  replacement slot shows its tag and a tap cycles it (`cycleSlotSex`: ? -> F -> M -> ?). The `sex=` part is kept out of the
++  status line.
++- **Redo part:** a split keeps its tags with its faces (`split_faces/<group>/sex.txt`), sent with a redone part
++  (`startRemote(sexIn)`, `optionsJson(sexes)`); a split from 1.2.64 uses the slots' tags.
++- **Checked here:** every source compiled with the Kotlin 2.0.21 compiler against 1.2.64's: no new error other than the ones that
++  follow from Android types the sandbox has no definitions for.
++- **Not checked here:** a Gradle / Android build and the app on a phone.
++
+ # v1.2.64 - Redo part keeps the faces; a part the Space lost is run again
+ 
+ - **Asked:** "The Space restarted and lost job ... Tap Redo part" - "could you configure it such that, if anything happens, the
+diff -ruN Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.65_PhNames/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/build.gradle.kts	2026-11-30 00:52:24.321156209 +0000
++++ Phoenix_APK_Builder_1.2.65_PhNames/src/app/build.gradle.kts	2026-12-02 14:34:47.916557529 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 184
+-        versionName = "1.2.64"
++        versionCode = 185
++        versionName = "1.2.65"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-11-30 00:53:10.092099080 +0000
++++ Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-02 14:31:27.025852428 +0000
+@@ -1086,7 +1086,9 @@
+                         uri = faces[index],
+                         modifier = Modifier.fillMaxWidth(),
+                         onPick = { pickers[index].launch(arrayOf("image/*")) },
+-                        onClear = { vm.clearFace(index + 1) }
++                        onClear = { vm.clearFace(index + 1) },
++                        sex = vm.slotSex.getOrNull(index),
++                        onSex = { vm.cycleSlotSex(index + 1) }
+                     )
+                     SavedFaceBar(vm, index + 1, onManage = { manage = true })
+                 }
+@@ -1111,7 +1113,9 @@
+                             uri = faces[index],
+                             modifier = Modifier.fillMaxWidth(),
+                             onPick = { pickers[index].launch(arrayOf("image/*")) },
+-                            onClear = { vm.clearFace(index + 1) }
++                            onClear = { vm.clearFace(index + 1) },
++                            sex = vm.slotSex.getOrNull(index),
++                            onSex = { vm.cycleSlotSex(index + 1) }
+                         )
+                         SavedFaceBar(vm, index + 1, onManage = { manage = true })
+                     }
+@@ -1295,7 +1299,9 @@
+     uri: Uri?,
+     modifier: Modifier = Modifier,
+     onPick: () -> Unit,
+-    onClear: () -> Unit
++    onClear: () -> Unit,
++    sex: Int? = null,
++    onSex: () -> Unit = {}
+ ) {
+     val thumb by rememberThumb(uri, isVideo = false, maxPx = 320)
+     val filled = uri != null
+@@ -1348,6 +1354,10 @@
+                     fontWeight = FontWeight.Black
+                 )
+             }
++            // 1.2.65: who this slot's face goes on - the woman (F) or the man (M) in the video; ? = the Space decides. Tap to change.
++            if (filled) {
++                Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { SexTag(sex, onSex) }
++            }
+         }
+ 
+         if (filled) {
+@@ -1501,23 +1511,27 @@
+             fontSize = 9.5.sp,
+             fontWeight = if (filled || selected) FontWeight.Bold else FontWeight.Normal
+         )
+-        if (filled && sex != null) {
+-            val woman = sex == 0
+-            Box(
+-                Modifier
+-                    .clip(RoundedCornerShape(8.dp))
+-                    .background(if (woman) Color(0xFFFCE7F3) else Color(0xFFDBEAFE))
+-                    .clickable { onFlip() }
+-                    .padding(horizontal = 10.dp, vertical = 2.dp)
+-            ) {
+-                Text(
+-                    if (woman) "F" else "M",
+-                    color = if (woman) Color(0xFF9D174D) else Color(0xFF1D4ED8),
+-                    fontSize = 12.sp,
+-                    fontWeight = FontWeight.Black
+-                )
+-            }
+-        }
++        // 1.2.65: always shown on a found face - "?" when the Space sent no reading - and tapped to correct it
++        if (filled) SexTag(sex, onFlip)
++    }
++}
++
++/** 1.2.65: the woman / man tag: F (pink), M (blue), ? (grey, not known). Tapping it calls [onTap]. */
++@Composable
++private fun SexTag(sex: Int?, onTap: () -> Unit) {
++    val (label, bg, fg) = when (sex) {
++        0 -> Triple("F", Color(0xFFFCE7F3), Color(0xFF9D174D))
++        1 -> Triple("M", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
++        else -> Triple("?", Color(0xFFE5E7EB), Color(0xFF4B5563))
++    }
++    Box(
++        Modifier
++            .clip(RoundedCornerShape(8.dp))
++            .background(bg)
++            .clickable { onTap() }
++            .padding(horizontal = 10.dp, vertical = 2.dp)
++    ) {
++        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Black)
+     }
+ }
+ 
+diff -ruN Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-11-30 00:54:38.720511823 +0000
++++ Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-02 14:31:27.027358556 +0000
+@@ -1830,7 +1830,7 @@
+                 detectedSex = parseSex(detection.message)
+ 
+                 val count = detectedFaces.count { it != null }
+-                status = detection.message?.let { "$it (frame $framePercent%)" }
++                status = detection.message?.replace(Regex("""\s*·\s*sex=[MFmf?,\-]+"""), "")?.let { "$it (frame $framePercent%)" }
+                     ?: if (count > 0) "Detected $count face(s) at $framePercent%"
+                     else "Frame returned, but no faces were detected. Try a frame where the face is clearly visible."
+             } catch (e: Throwable) {
+@@ -1934,13 +1934,26 @@
+         status = "Identity for slot #$slot locked from this frame ($letter). Replacement photo stays in the slot."
+     }
+ 
+-    /** The letter under a detected face. Tap again if the detector chose the wrong one. */
++    /** The letter under a detected face. Tap it if the Space read it wrong: ? -> F -> M -> F ... (1.2.65: a face the
++     *  Space could not read, or an older Space that sends no reading, shows "?" and can be tagged too). */
+     fun flipDetectedSex(index: Int) {
+-        val cur = detectedSex.getOrNull(index) ?: return
++        if (detectedFaces.getOrNull(index) == null) return
++        val cur = detectedSex.getOrNull(index)
+         val next = if (cur == 0) 1 else 0
+-        detectedSex = detectedSex.toMutableList().also { it[index] = next }
++        detectedSex = (detectedSex + List(4) { null }).take(4).toMutableList().also { it[index] = next }
+         slotSex = slotSex.mapIndexed { i, g -> if (slotFromDetect.getOrNull(i) == index) next else g }
+-        status = "Face #${index + 1} set to ${if (next == 0) "F" else "M"}. Send it to that person's slot so the job keeps it."
++        val sent = slotFromDetect.withIndex().filter { it.value == index }.map { it.index + 1 }
++        status = "Face #${index + 1} set to ${if (next == 0) "F (woman)" else "M (man)"}." +
++            if (sent.isEmpty()) " Send it to that person's slot so the job keeps it." else " Slot #${sent.joinToString()} updated."
++    }
++
++    /** 1.2.65: the woman / man tag of replacement slot [slot] (1-4) as the job will use it: ? -> F -> M -> ? (? = the Space decides). */
++    fun cycleSlotSex(slot: Int) {
++        if (slot !in 1..4) return
++        val next = when (slotSex.getOrNull(slot - 1)) { null -> 0; 0 -> 1; else -> null }
++        slotSex = slotSex.toMutableList().also { it[slot - 1] = next }
++        status = "Slot #$slot: " + when (next) { 0 -> "woman (F)"; 1 -> "man (M)"; else -> "not tagged (the Space decides)" } +
++            ". The person in the video tagged so gets this slot's face."
+     }
+ 
+     private fun parseSex(message: String?): List<Int?> {
+@@ -2049,10 +2062,10 @@
+                 safeDelete(target)
+                 sourceFiles.forEach { safeDelete(it) }
+                 val output = downloadToCache(s, path, "phoenix_image_result")
+-                val published = publishImageResult(output, "Phoenix_Image_${System.currentTimeMillis()}.jpg")
++                val published = publishImageResult(output, "Ph_Image_${System.currentTimeMillis()}.jpg")
+                 safeDelete(output)
+                 imageResultUri = published; progress = 1f; eta = "Done"; status = "Complete — image saved to Pictures/Phoenix"
+-                addHistory(HistoryItem("IMG-${System.currentTimeMillis()}", "Image", "Phoenix image result", published.toString(), "Done", System.currentTimeMillis(), spaceLabel, s.spaceUrl))
++                addHistory(HistoryItem("IMG-${System.currentTimeMillis()}", "Image", "Ph image result", published.toString(), "Done", System.currentTimeMillis(), spaceLabel, s.spaceUrl))
+             } catch (e: Throwable) {
+                 lastError = e.message ?: e.javaClass.simpleName
+                 status = "Image processing failed: ${lastError}"
+@@ -2348,7 +2361,8 @@
+         origStartPct: Int = -1,
+         origEndPct: Int = -1,
+         facesIn: List<Uri?>? = null,          // 1.2.64: the faces a split was sent with (Redo part), instead of the slots
+-        refsIn: List<Uri?>? = null
++        refsIn: List<Uri?>? = null,
++        sexIn: List<Int?>? = null             // 1.2.65: and their woman / man tags
+     ) {
+         val targetSpace = space
+         if (targetSpace.spaceUrl.isBlank()) { status = "Configure the selected Phoenix Space first"; return }
+@@ -2360,18 +2374,19 @@
+         val faces = facesIn ?: listOf(face1, face2, face3, face4)
+         if (faces.all { it == null }) { status = "Select or capture at least one replacement face"; return }
+         val refsUse = refsIn ?: targetRefs.toList()
++        val sexUse = (sexIn ?: slotSex.toList()).let { (it + List(4) { null }).take(4) }
+         val localId = "JOB-${UUID.randomUUID()}"
+         val created = System.currentTimeMillis()
+         latestJobLocalId = localId
+         val partTag = if (partCount > 1) " · part ${partIndex + 1}/$partCount ${trimStart}-${trimEnd}%" else ""
+         val sourcePath = if (uri.scheme == "file") uri.path else null
+-        addHistory(HistoryItem(localId, "Video", "Phoenix job — $label$partTag", null, "Starting", created, label, targetSpace.spaceUrl, null, 0f, "ETA —", groupId, partIndex, partCount, sourcePath,
++        addHistory(HistoryItem(localId, "Video", "Ph job — $label$partTag", null, "Starting", created, label, targetSpace.spaceUrl, null, 0f, "ETA —", groupId, partIndex, partCount, sourcePath,
+             origUri = origUri, origStartPct = origStartPct, origEndPct = origEndPct))
+         val controlJob = Job()
+         parallelJobs[localId] = controlJob
+         val job = viewModelScope.launch(guard + controlJob + Dispatchers.IO) {
+             // 1.2.64: a split keeps the faces it was sent with, so a part can be redone later without filling the slots again
+-            if (groupId != null && partCount > 1 && facesIn == null) runCatching { snapshotGroupFaces(groupId, faces, refsUse) }
++            if (groupId != null && partCount > 1 && facesIn == null) runCatching { snapshotGroupFaces(groupId, faces, refsUse, sexUse) }
+             try {
+             var wakeTries = 0
+             var stallTries = 0
+@@ -2467,7 +2482,7 @@
+                 val data = JSONArray().put(fileData(videoUpload.path)).put(uploaded[0]?.let(::fileData) ?: JSONObject.NULL)
+                     .put(uploaded[1]?.let(::fileData) ?: JSONObject.NULL).put(uploaded[2]?.let(::fileData) ?: JSONObject.NULL)
+                     .put(uploaded[3]?.let(::fileData) ?: JSONObject.NULL)
+-                    .put(optionsJson(videoUpload.trimStartPct, videoUpload.trimEndPct, uploadedRefs, faceMode, durationSec, partIndex, partCount)
++                    .put(optionsJson(videoUpload.trimStartPct, videoUpload.trimEndPct, uploadedRefs, faceMode, durationSec, partIndex, partCount, sexUse)
+                         .also { addPatches(it, videoUpload.offsetUs) }.toString())
+                 updateHistory(localId, status = "Submitting", progress = PROGRESS_SUBMIT, eta = "Queueing…")
+                 val submitEndpoint = targetSpace.endpoint.ifBlank { DEFAULT_ENDPOINT }
+@@ -2475,7 +2490,7 @@
+                 val response = submit.optJSONObject(0) ?: throw IllegalStateException("Phoenix returned invalid submit response")
+                 if (!response.optBoolean("ok", false)) throw IllegalStateException(response.optJSONObject("error")?.optString("message") ?: "Phoenix rejected the job")
+                 val jobId = response.optString("job_id").takeIf { it.isNotBlank() } ?: throw IllegalStateException("Phoenix returned no job ID")
+-                updateHistory(localId, name = "Phoenix ${jobId}", status = "Queued", remoteJobId = jobId, progress = PROGRESS_SUBMIT, eta = "Queued")
++                updateHistory(localId, name = "Ph ${jobId}", status = "Queued", remoteJobId = jobId, progress = PROGRESS_SUBMIT, eta = "Queued")
+                 pollPhoenixJob(targetSpace, jobId, localId)
+                 break
+             } catch (e: kotlinx.coroutines.CancellationException) {
+@@ -2947,9 +2962,9 @@
+     // clip was cut locally these are the tiny sync-frame residue (often 0 /
+     // 100); when it wasn't, they're the user's original selection and the
+     // server trims exactly as it always did.
+-    /** Phoenix_<real job id>-1.mp4 so a split sorts by the part number. */
++    /** Ph_<real job id>-1.mp4 so a split sorts by the part number (1.2.65: "Ph_" instead of "Phoenix_"). */
+     private fun partSaveName(jobId: String, partIndex: Int, partCount: Int): String {
+-        return if (partCount > 1) "Phoenix_${jobId}-${partIndex + 1}.mp4" else "Phoenix_${jobId}.mp4"
++        return if (partCount > 1) "Ph_${jobId}-${partIndex + 1}.mp4" else "Ph_${jobId}.mp4"
+     }
+ 
+     private fun optionsJson(
+@@ -2959,7 +2974,8 @@
+         faceModeOverride: String? = null,
+         durationSecOverride: Int? = null,
+         partIndex: Int = 0,
+-        partCount: Int = 1
++        partCount: Int = 1,
++        sexes: List<Int?> = slotSex
+     ) = JSONObject().apply {
+         put("secs", durationSecOverride ?: options.durationSec); put("fps", options.fps); put("res", options.resolution); put("quality", options.quality)
+         put("enhancer", options.enhancer); put("swap_n", options.swapEvery); put("det_n", options.detectEvery); put("det_int", options.detectInterval)
+@@ -2980,9 +2996,9 @@
+         put("face_mode", effectiveFaceMode)
+         put("enhance_scope", options.enhanceScope); put("device_mode", options.deviceMode)
+         put("primary_slot", options.primarySlot); put("smooth_motion", options.smoothMotion)
+-        val sexes = org.json.JSONArray()
+-        slotSex.forEach { g -> if (g == null) sexes.put(org.json.JSONObject.NULL) else sexes.put(g) }
+-        put("person_gender", sexes)
++        val sexArr = org.json.JSONArray()
++        sexes.forEach { g -> if (g == null) sexArr.put(org.json.JSONObject.NULL) else sexArr.put(g) }
++        put("person_gender", sexArr)
+         if (partCount > 1) {
+             put("part_index", partIndex + 1)
+             put("part_count", partCount)
+@@ -3323,7 +3339,8 @@
+                 origStartPct = from?.second ?: item.origStartPct,
+                 origEndPct = from?.third ?: item.origEndPct,
+                 facesIn = kept?.first,
+-                refsIn = kept?.second
++                refsIn = kept?.second,
++                sexIn = if (kept != null) item.groupId?.let { runCatching { groupSex(it) }.getOrNull() } else null
+             )
+             status = "Part $n of ${item.partCount} started again. Parts that already finished are kept."
+         }
+@@ -3342,10 +3359,12 @@
+     }.getOrDefault(false)
+ 
+     /** Copies the faces and Detect pictures a split is sent with into the app's own storage (once per split). */
+-    private fun snapshotGroupFaces(gid: String, faces: List<Uri?>, refs: List<Uri?>) = synchronized(groupFacesLock) {
++    private fun snapshotGroupFaces(gid: String, faces: List<Uri?>, refs: List<Uri?>, sexes: List<Int?>) = synchronized(groupFacesLock) {
+         val dir = groupDir(gid)
+         if (File(dir, "faces.ok").isFile) return@synchronized
+         dir.mkdirs()
++        // 1.2.65: the woman / man tags too ("F,M,?,?"), so a redone part is matched as the first run was
++        runCatching { File(dir, "sex.txt").writeText(sexes.take(4).joinToString(",") { when (it) { 0 -> "F"; 1 -> "M"; else -> "?" } }) }
+         faces.take(4).forEachIndexed { i, u -> File(dir, "face_${i + 1}.jpg").let { f -> f.delete(); if (u != null && !copyUriTo(u, f)) f.delete() } }
+         refs.take(4).forEachIndexed { i, u -> File(dir, "ref_${i + 1}.jpg").let { f -> f.delete(); if (u != null && !copyUriTo(u, f)) f.delete() } }
+         if ((1..4).any { File(dir, "face_$it.jpg").isFile }) File(dir, "faces.ok").writeText(System.currentTimeMillis().toString())
+@@ -3361,6 +3380,13 @@
+         return f to r
+     }
+ 
++    /** 1.2.65: the woman / man tags kept for split [gid] (null: none kept - a split started by 1.2.64 - the slots' tags are used). */
++    private fun groupSex(gid: String): List<Int?>? {
++        val t = File(groupDir(gid), "sex.txt").takeIf { it.isFile }?.readText()?.trim() ?: return null
++        val p = t.split(",")
++        return (0..3).map { i -> when (p.getOrNull(i)?.trim()?.uppercase()) { "F" -> 0; "M" -> 1; else -> null } }
++    }
++
+     /** Faces kept for splits older than 30 days are removed (History rarely keeps a split that long). */
+     private fun pruneGroupFaces() = runCatching {
+         val root = File(getApplication<Application>().filesDir, "split_faces")
+diff -ruN Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/SplitLogic.kt Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/SplitLogic.kt
+--- Phoenix_APK_Builder_1.2.64_RedoFaces/src/app/src/main/java/com/swamitech/phoenix/SplitLogic.kt	2026-11-30 00:52:24.318987908 +0000
++++ Phoenix_APK_Builder_1.2.65_PhNames/src/app/src/main/java/com/swamitech/phoenix/SplitLogic.kt	2026-12-02 14:30:51.247136565 +0000
+@@ -64,7 +64,7 @@
+     /** File name for a merge of [gid]: the first one keeps 1.2.62's name, a later one gets _2, _3 ... (a new file, never the old one). */
+     fun mergedName(items: List<Part>, gid: String): String {
+         val before = items.count { it.groupId == gid && it.kind == "Merged" && it.status == "Done" }
+-        return if (before == 0) "Phoenix_merged_${gid}.mp4" else "Phoenix_merged_${gid}_${before + 1}.mp4"
++        return if (before == 0) "Ph_merged_${gid}.mp4" else "Ph_merged_${gid}_${before + 1}.mp4"      // 1.2.65: "Ph_"
+     }
+ 
+     /**
+--- Phoenix_APK_Builder_1.2.64_RedoFaces/app.py	2026-11-30 00:52:24.324617716 +0000
++++ Phoenix_APK_Builder_1.2.65_PhNames/app.py	2026-12-02 14:34:47.937251925 +0000
+@@ -10,7 +10,7 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.64"
++VER = "1.2.65"
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+ INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
+@@ -105,7 +105,7 @@
+ 
+     started = time.time()
+     header = [
+-        "=== Phoenix Mobile 1.2.64 build ===",
++        "=== Phoenix Mobile 1.2.65 build ===",
+         _env_report(),
+         "",
+         "=== Launching build.sh ===",
+@@ -162,7 +162,7 @@
+     if apk_out is None:
+         yield (
+             log,
+-            "**Build reported success but PhnxMobile-1.2.64-debug.apk was not produced.** "
++            "**Build reported success but PhnxMobile-1.2.65-debug.apk was not produced.** "
+             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
+             None,
+             None,
+@@ -185,10 +185,10 @@
+             info = fh.read().strip()
+     except OSError:
+         pass
+-    if info and ("1.2.64" not in info or "versionCode 184" not in info):
++    if info and ("1.2.65" not in info or "versionCode 185" not in info):
+         yield (
+             log,
+-            "**Not offering this file.** It is not versionCode 184 (1.2.64). "
++            "**Not offering this file.** It is not versionCode 185 (1.2.65). "
+             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
+             + info + "\n```",
+             None,
+@@ -297,12 +297,12 @@
+     yield "\n".join(lines)
+ 
+ 
+-with gr.Blocks(title="Phoenix Mobile 1.2.64 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
++with gr.Blocks(title="Phoenix Mobile 1.2.65 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.64</h1>"
+-        "<p>versionCode 184. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
++        "<div id='phx-head'><h1>Phoenix Mobile 1.2.65</h1>"
++        "<p>versionCode 185. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
+         "Tap draws a free shape on the dark patch, at most 4 square inches. "
+-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.64-debug.apk</a>.</p></div>"
++        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.65-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
+@@ -380,7 +380,7 @@
+     def phoenix_apk(request: Request):
+         path = _official_apk()
+         if path is None:
+-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.64-debug.apk yet. Press Build APK first.")
++            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.65-debug.apk yet. Press Build APK first.")
+         size = os.path.getsize(path)
+         name = os.path.basename(path)
+         common = {
+--- Phoenix_APK_Builder_1.2.64_RedoFaces/build.sh	2026-11-30 03:20:14.440056971 +0000
++++ Phoenix_APK_Builder_1.2.65_PhNames/build.sh	2026-12-02 14:34:47.908128534 +0000
+@@ -5,7 +5,7 @@
+ cd "$ROOT/source"
+ # The file name follows the app version, so the page and the APK cannot disagree.
+ VER="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+-VER="${VER:-1.2.64}"
++VER="${VER:-1.2.65}"
+ 
+ echo "=== Phoenix v$VER static release audit ==="
+ python3 -u tools/audit/m3_audit.py .
