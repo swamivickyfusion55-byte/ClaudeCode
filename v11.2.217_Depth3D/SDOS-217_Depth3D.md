@@ -39,7 +39,7 @@ with Ultra.
 - **The modes** on a job output (two people, 720p, 120 frames): people found on every frame. Cost per frame: pop-out 150 ms,
   depth 164 ms, both 202 ms, plus the encode. That is small next to an Ultra job's swap, which is several seconds per frame.
   See `verification/depth3d217/sheet_modes.jpg`.
-- **End-to-end Ultra jobs** (`bench_pipeline.py fx3d=...`): `verification/depth3d217/`.
+- **End-to-end jobs** (`bench_pipeline.py fx3d=...`, `verification/depth3d217/results.txt`): Ultra with both effects - applied (3D pass 16.7 s on a 257 s job, +6.5 %); Ultra with none - output identical to 11.2.216 (0 of 90 frames differ); Optimized with pop-out asked - not applied, the message says "3D effect: Ultra only, not applied".
 
 ## Limits
 - The depth is people versus background, not a full depth of every object: a table in front of the people is treated as

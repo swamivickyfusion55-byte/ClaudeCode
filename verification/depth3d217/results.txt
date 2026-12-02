@@ -1,0 +1,9 @@
+End-to-end jobs (bench_pipeline.py, kiss_mw_kissbdeg test clip, 3 s / 90 frames, 2 threads):
+  Ultra, effect_3d=popout_depth : job 256.9 s; 3D pass 16.7 s (90 frames, people found on 90, 172 ms per frame); message "... 3D: pop-out + depth motion"
+  Ultra, effect_3d=none         : job 222.6 s; no 3D pass; output IDENTICAL to v11.2.216 on the same clip (0 of 90 frames differ)
+  Optimized, effect_3d=popout   : not applied; log "3D: 'popout' asked on Optimized - the 3D effect is offered on Ultra only"; message "3D effect: Ultra only, not applied"
+Colour (cmp709.py, a v11.2.215 job output through the pass with the effect off):
+  mean signed B,G,R +0.08 / 0.00 / +0.07, mean abs 0.95  (a plain re-encode of the same file: 0.95)
+  before the accurate-rounding fix: -2.32 / -1.81 / -2.19 (2 levels darker)
+Per-frame cost on a 720p job output (120 frames): popout 150 ms, depth 164 ms, both 202 ms
+Kotlin: app 1.2.66 against 1.2.65 - no new compile error (1852 / 1852, all from Android types absent in the sandbox)
