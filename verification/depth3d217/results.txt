@@ -21,3 +21,7 @@ After 11.2.218 was shared (edge cases; fixed in v11.2.219):
      218 look 6.70 (a jump halfway through the fade)  ->  219 look 2.23, look_depth 1.92; popout_depth 0.62 throughout
   ordinary clip (job output, look): largest change 0.41
   effect off: 218 output identical to 217 (0 of 90 frames differ)
+
+v11.2.221 (background blur choice), end to end and regression:
+  Ultra, effect_3d=look_depth, effect_3d_strength=strong, effect_3d_blur=none: applied ("3D (look_depth, strength x1.50, background blur x0.00): 90 frames, people found on 90; 217 ms per frame", 20.5 s on a 233 s job); message "3D: depth look + motion"
+  Ultra, 3D off: 221 output identical to 218 run on the same machine today (0 of 90 frames differ). (Against a 218 run of yesterday it differed by 1.1 grey levels on every frame: this machine was replaced overnight - a different CPU build gives slightly different floating-point results; the 218 rerun today matches 221 exactly.)
