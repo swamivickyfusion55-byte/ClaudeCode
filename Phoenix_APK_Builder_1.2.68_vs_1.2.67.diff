@@ -1,0 +1,393 @@
+diff -ruN Phoenix_APK_Builder_1.2.67_DepthLook/src/CHANGELOG.md Phoenix_APK_Builder_1.2.68_KeepInputs/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.67_DepthLook/src/CHANGELOG.md	2026-12-02 17:39:20.505115386 +0000
++++ Phoenix_APK_Builder_1.2.68_KeepInputs/src/CHANGELOG.md	2026-12-03 13:35:51.453245355 +0000
+@@ -1,3 +1,20 @@
++# v1.2.68 - inputs kept; jobs continue after the app is closed; 3D strength
++
++- **Asked:** "the uploaded video and photos disappear immediately if the app gets closed or minimised and the job stops", and a
++  further way to enhance the depth + motion effect.
++- **Causes:** the video, faces, Detect pictures and tags lived only in memory (the Detect pictures in the cache); a job's sending
++  ran under the keep-alive notification only during the upload itself, so waking the Space and copying / cutting the video ran
++  unprotected; a job the app was closed on before it reached its Space was only marked Interrupted.
++- **Changes (PhoenixViewModel.kt):** `saveInputs` / `restoreInputs` (prefs `inputs_v1`; the Detect and slot copies in
++  `files/inputs`, unused ones removed after an hour); `startRemote` holds the keep-alive from its start until the job has its
++  id on the Space, and keeps the job's inputs and settings in `files/pending_jobs/<job>` until then (`writePendingJob`);
++  `resumeTrackedJobs` sends such a job again (`continueInterrupted`, at most twice; not with painted marks), the settings it
++  was started with laid over today's (`overlaySettings`); jobs of this process never count as interrupted (`liveJobs`). 3D
++  strength: `PhoenixOptions.effect3dStrength`, a "3D strength" dropdown, `effect_3d_strength` sent with the effect.
++- **Checked here:** every source compiled with the Kotlin 2.0.21 compiler against 1.2.67's: no new error other than the ones
++  that follow from Android types the sandbox has no definitions for.
++- **Not checked here:** a Gradle / Android build and the app on a phone (closing and reopening it is the test).
++
+ # v1.2.67 - 3D without bars (Depth look)
+ 
+ - **Asked:** "Can this effect be created without the bar?" - then: build the depth look, alone and with the motion.
+diff -ruN Phoenix_APK_Builder_1.2.67_DepthLook/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.67_DepthLook/src/app/build.gradle.kts	2026-12-02 17:39:20.485203224 +0000
++++ Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/build.gradle.kts	2026-12-03 13:35:51.440140217 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 187
+-        versionName = "1.2.67"
++        versionCode = 188
++        versionName = "1.2.68"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt
+--- Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt	2026-12-02 17:36:18.001684580 +0000
++++ Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt	2026-12-03 13:35:51.429398853 +0000
+@@ -23,6 +23,8 @@
+     val smoothMotion: String = "Off",
+     // 1.2.66: 3D look without glasses (Space v11.2.217+, Ultra only): "None", "Pop-out frame", "Depth motion", "Pop-out + depth motion"
+     val effect3d: String = "None",
++    // 1.2.68: how strong the 3D effect is (Space v11.2.220+): "Subtle", "Normal", "Strong"
++    val effect3dStrength: String = "Normal",
+     // 1.2.30: lower-belly clear skin (Space v11.2.110+): every tattoo or mark from below the navel to the waist line removed, skin evened
+     val bellyClear: Boolean = false,
+     // 1.2.31: the band's length and breadth (Space v11.2.111+), x0.5 - x1.5
+diff -ruN Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-02 17:39:20.473273898 +0000
++++ Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-03 13:35:51.431768210 +0000
+@@ -698,6 +698,10 @@
+                 vm.updateOptions { it.copy(effect3d = v) }
+             }
+             if (vm.options.effect3d != "None") {
++                // 1.2.68: how strong (Space v11.2.220+)
++                Dropdown("3D strength", PhoenixViewModel.EFFECT_3D_STRENGTHS, vm.options.effect3dStrength) { v ->
++                    vm.updateOptions { it.copy(effect3dStrength = v) }
++                }
+                 Text(
+                     when (vm.options.effect3d) {
+                         "Pop-out frame" -> "Two thin white bars stand over the video; the people are drawn in front of them, so they seem to step out of the screen."
+diff -ruN Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.67_DepthLook/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-02 17:39:20.472092071 +0000
++++ Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-03 13:38:51.974072448 +0000
+@@ -55,6 +55,7 @@
+         const val DEFAULT_SPACE = "https://swamivicky-swamitechgradio2.hf.space"
+         const val DEFAULT_ENDPOINT = "phoenix_submit_video"
+         /** 1.2.66: the 3D effect's choices (Ultra only). */
++        val EFFECT_3D_STRENGTHS = listOf("Subtle", "Normal", "Strong")      // 1.2.68
+         val EFFECT_3D_CHOICES = listOf("None", "Depth look (no bars)", "Depth look + motion (no bars)", "Depth motion",
+             "Pop-out frame", "Pop-out + depth motion")     // 1.2.67: the depth looks, without bars
+         const val MAX_SPACES = 21
+@@ -82,6 +83,10 @@
+         )
+         private const val PREFS = "phoenix_history"
+         private const val HISTORY_KEY = "items"
++        private const val INPUTS_KEY = "inputs_v1"                 // 1.2.68: the video, faces, Detect pictures and tags on screen
++        /** 1.2.68: jobs being sent by THIS process (survives the screen being rebuilt): never taken as interrupted. */
++        private val liveJobs: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
++        private val continuing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+         private const val SPACES_JSON_KEY = "spaces_json"
+         // Old two-slot keys, kept only so an existing install's Space 1/Space 2
+         // configuration migrates into the new 5-slot list instead of being lost.
+@@ -1263,6 +1268,7 @@
+         // A new video invalidates any previously-uploaded copy sitting on a
+         // Space - see uploadVideoOnce() for why this cache exists.
+         videoUploadCache.clear()
++        saveInputs()                                               // 1.2.68
+     }
+ 
+     fun selectImage(uri: Uri?) {
+@@ -1327,7 +1333,7 @@
+ 
+     fun selectFace(slot: Int, uri: Uri?) { setFace(slot, uri); status = if (uri == null) "Face $slot cleared" else "Replacement face $slot selected" }
+ 
+-    private fun setFace(slot: Int, uri: Uri?) { when (slot) { 1 -> face1 = uri; 2 -> face2 = uri; 3 -> face3 = uri; 4 -> face4 = uri } }
++    private fun setFace(slot: Int, uri: Uri?) { when (slot) { 1 -> face1 = uri; 2 -> face2 = uri; 3 -> face3 = uri; 4 -> face4 = uri }; saveInputs() }
+ 
+     fun saveToken(token: String) {
+         secure.putToken(token.trim()); hfTokenSet = !secure.getToken().isNullOrBlank()
+@@ -1920,7 +1926,7 @@
+         val copied = copyToSlotFile(uri, slot)
+         if (copied == null) { status = "Could not copy detected face into slot #$slot"; return }
+         val refCopy = runCatching {
+-            val dest = File(getApplication<Application>().cacheDir, "phoenix_tref${slot}_${System.currentTimeMillis()}")
++            val dest = File(inputsDir(), "phoenix_tref${slot}_${System.currentTimeMillis()}")      // 1.2.68: kept (was the cache)
+             copied.copyTo(dest, overwrite = true)
+             dest
+         }.getOrNull()
+@@ -1934,6 +1940,7 @@
+         slotSex = slotSex.toMutableList().also { it[slot - 1] = sex }
+         slotFromDetect = slotFromDetect.toMutableList().also { it[slot - 1] = detectedIndex }
+         val letter = if (sex == 0) "F" else if (sex == 1) "M" else "?"
++        saveInputs()                                               // 1.2.68
+         status = "Identity for slot #$slot locked from this frame ($letter). Replacement photo stays in the slot."
+     }
+ 
+@@ -1945,6 +1952,7 @@
+         val next = if (cur == 0) 1 else 0
+         detectedSex = (detectedSex + List(4) { null }).take(4).toMutableList().also { it[index] = next }
+         slotSex = slotSex.mapIndexed { i, g -> if (slotFromDetect.getOrNull(i) == index) next else g }
++        saveInputs()                                               // 1.2.68
+         val sent = slotFromDetect.withIndex().filter { it.value == index }.map { it.index + 1 }
+         status = "Face #${index + 1} set to ${if (next == 0) "F (woman)" else "M (man)"}." +
+             if (sent.isEmpty()) " Send it to that person's slot so the job keeps it." else " Slot #${sent.joinToString()} updated."
+@@ -1955,6 +1963,7 @@
+         if (slot !in 1..4) return
+         val next = when (slotSex.getOrNull(slot - 1)) { null -> 0; 0 -> 1; else -> null }
+         slotSex = slotSex.toMutableList().also { it[slot - 1] = next }
++        saveInputs()                                               // 1.2.68
+         status = "Slot #$slot: " + when (next) { 0 -> "woman (F)"; 1 -> "man (M)"; else -> "not tagged (the Space decides)" } +
+             ". The person in the video tagged so gets this slot's face."
+     }
+@@ -1979,7 +1988,7 @@
+         if (!srcFile.exists()) return null
+         return runCatching {
+             val dest = File(
+-                getApplication<Application>().cacheDir,
++                inputsDir(),                                       // 1.2.68: kept (was the cache)
+                 "phoenix_slot${slot}_${System.currentTimeMillis()}"
+             )
+             srcFile.copyTo(dest, overwrite = true)
+@@ -2365,7 +2374,10 @@
+         origEndPct: Int = -1,
+         facesIn: List<Uri?>? = null,          // 1.2.64: the faces a split was sent with (Redo part), instead of the slots
+         refsIn: List<Uri?>? = null,
+-        sexIn: List<Int?>? = null             // 1.2.65: and their woman / man tags
++        sexIn: List<Int?>? = null,            // 1.2.65: and their woman / man tags
++        settingsIn: JSONObject? = null,       // 1.2.68: a job continued after the app was closed: the settings it was started with
++        attemptIn: Int = 0,                   // 1.2.68: how many times it was continued already
++        prevPendingId: String? = null         // 1.2.68: the interrupted job it continues (its kept inputs are removed)
+     ) {
+         val targetSpace = space
+         if (targetSpace.spaceUrl.isBlank()) { status = "Configure the selected Phoenix Space first"; return }
+@@ -2381,6 +2393,12 @@
+         val localId = "JOB-${UUID.randomUUID()}"
+         val created = System.currentTimeMillis()
+         latestJobLocalId = localId
++        // 1.2.68: what this job is sent with, kept until it reaches its Space (to continue it if the app is closed before)
++        val settingsSnap = settingsIn ?: runCatching {
++            optionsJson(trimStart, trimEnd, arrayOfNulls(4), faceMode, durationSec, partIndex, partCount, sexUse)
++        }.getOrNull()
++        val hadPatches = patches.isNotEmpty()
++        liveJobs.add(localId)
+         val partTag = if (partCount > 1) " · part ${partIndex + 1}/$partCount ${trimStart}-${trimEnd}%" else ""
+         val sourcePath = if (uri.scheme == "file") uri.path else null
+         addHistory(HistoryItem(localId, "Video", "Ph job — $label$partTag", null, "Starting", created, label, targetSpace.spaceUrl, null, 0f, "ETA —", groupId, partIndex, partCount, sourcePath,
+@@ -2390,6 +2408,15 @@
+         val job = viewModelScope.launch(guard + controlJob + Dispatchers.IO) {
+             // 1.2.64: a split keeps the faces it was sent with, so a part can be redone later without filling the slots again
+             if (groupId != null && partCount > 1 && facesIn == null) runCatching { snapshotGroupFaces(groupId, faces, refsUse, sexUse) }
++            // 1.2.68: Phoenix keeps running (the upload notification) for the whole sending - waking the Space, copying and
++            // cutting the video, uploading - not only during the upload itself; and the job's inputs are kept until then
++            transferStarted()
++            var guardOn = true
++            val endGuard = { if (guardOn) { guardOn = false; transferEnded() } }
++            runCatching {
++                writePendingJob(localId, uri, targetSpace.spaceUrl, label, trimStart, trimEnd, faceMode, groupId, partIndex, partCount,
++                    durationSec, origUri, origStartPct, origEndPct, faces, refsUse, sexUse, settingsSnap, attemptIn, hadPatches)
++            }
+             try {
+             var wakeTries = 0
+             var stallTries = 0
+@@ -2486,6 +2513,7 @@
+                     .put(uploaded[1]?.let(::fileData) ?: JSONObject.NULL).put(uploaded[2]?.let(::fileData) ?: JSONObject.NULL)
+                     .put(uploaded[3]?.let(::fileData) ?: JSONObject.NULL)
+                     .put(optionsJson(videoUpload.trimStartPct, videoUpload.trimEndPct, uploadedRefs, faceMode, durationSec, partIndex, partCount, sexUse)
++                        .also { o -> settingsIn?.let { overlaySettings(o, it) } }
+                         .also { addPatches(it, videoUpload.offsetUs) }.toString())
+                 updateHistory(localId, status = "Submitting", progress = PROGRESS_SUBMIT, eta = "Queueing…")
+                 val submitEndpoint = targetSpace.endpoint.ifBlank { DEFAULT_ENDPOINT }
+@@ -2494,6 +2522,10 @@
+                 if (!response.optBoolean("ok", false)) throw IllegalStateException(response.optJSONObject("error")?.optString("message") ?: "Phoenix rejected the job")
+                 val jobId = response.optString("job_id").takeIf { it.isNotBlank() } ?: throw IllegalStateException("Phoenix returned no job ID")
+                 updateHistory(localId, name = "Ph ${jobId}", status = "Queued", remoteJobId = jobId, progress = PROGRESS_SUBMIT, eta = "Queued")
++                // 1.2.68: on its Space now - the job runs there whatever happens to the app; nothing more to keep
++                endGuard()
++                runCatching { File(keptJobsDir(), localId).deleteRecursively() }
++                prevPendingId?.let { runCatching { File(keptJobsDir(), it).deleteRecursively() } }   // (its faces were sent: no longer needed)
+                 pollPhoenixJob(targetSpace, jobId, localId)
+                 break
+             } catch (e: kotlinx.coroutines.CancellationException) {
+@@ -2552,6 +2584,11 @@
+             }
+         } finally {
+             parallelJobs.remove(localId)
++            liveJobs.remove(localId)
++            endGuard()
++            // stopped, failed or on its Space: nothing to continue (an app closed by Android never gets here - its job is kept)
++            runCatching { File(keptJobsDir(), localId).deleteRecursively() }
++            prevPendingId?.let { runCatching { File(keptJobsDir(), it).deleteRecursively() } }
+             syncRunning()
+         }
+         }
+@@ -2944,8 +2981,11 @@
+         // that ended; nothing is sending it any more. It used to stay at "Uploading video 2 %" for ever.
+         history.filter {
+             it.kind == "Video" && it.remoteJobId.isNullOrBlank() && it.status !in TERMINAL_STATUSES &&
+-                it.status != "Lost" && !parallelJobs.containsKey(it.id)
++                it.status != "Lost" && !parallelJobs.containsKey(it.id) && it.id !in liveJobs       // 1.2.68: still being sent
+         }.forEach {
++            // 1.2.68: continued by itself with what it was started with (video, faces, Detect pictures, tags, settings)
++            if (it.id !in continuing && runCatching { continueInterrupted(it) }.getOrDefault(false)) return@forEach
++            if (it.id in continuing || it.status == "Interrupted") return@forEach
+             updateHistory(it.id, status = "Interrupted",
+                 eta = if (it.partCount > 1) "The app closed before this part was sent - tap Redo part"
+                 else "The app closed before this video was sent - start it again")
+@@ -3010,7 +3050,10 @@
+         put("enhance_scope", options.enhanceScope); put("device_mode", options.deviceMode)
+         put("primary_slot", options.primarySlot); put("smooth_motion", options.smoothMotion)
+         // 1.2.66: the 3D look, Ultra only (an older Space ignores the key)
+-        if (options.quality == "Ultra") effect3dKey(options.effect3d)?.let { put("effect_3d", it) }
++        if (options.quality == "Ultra") effect3dKey(options.effect3d)?.let {
++            put("effect_3d", it)
++            put("effect_3d_strength", options.effect3dStrength.lowercase())      // 1.2.68 (an older Space ignores it)
++        }
+         val sexArr = org.json.JSONArray()
+         sexes.forEach { g -> if (g == null) sexArr.put(org.json.JSONObject.NULL) else sexArr.put(g) }
+         put("person_gender", sexArr)
+@@ -3239,7 +3282,7 @@
+         }
+     }
+ 
+-    fun clearHistory() { runCatching { File(getApplication<Application>().filesDir, "split_faces").deleteRecursively() }; history.forEach { it.uri?.let { u -> runCatching { getApplication<Application>().contentResolver.delete(Uri.parse(u), null, null) } } }; synchronized(historyLock) { history = emptyList(); persistHistory() }; status = "History cleared" }
++    fun clearHistory() { runCatching { File(getApplication<Application>().filesDir, "split_faces").deleteRecursively() }; runCatching { keptJobsDir().deleteRecursively() }; history.forEach { it.uri?.let { u -> runCatching { getApplication<Application>().contentResolver.delete(Uri.parse(u), null, null) } } }; synchronized(historyLock) { history = emptyList(); persistHistory() }; status = "History cleared" }
+     fun refreshHistory() {
+         synchronized(historyLock) { history = loadHistory() }
+         cleanupHistoryMetadata()
+@@ -3412,6 +3455,132 @@
+     /** 1.2.64: a part the Space lost (it restarted) is run again by itself, once per part, with the split's own faces. */
+     private val autoRedone = java.util.concurrent.ConcurrentHashMap<String, Int>()
+ 
++    // ---- 1.2.68: what is on screen, and jobs not sent yet, kept across the app being closed ------------------------------------
++    private var restoringInputs = false
++    private fun inputsDir(): File = File(getApplication<Application>().filesDir, "inputs").apply { mkdirs() }
++    private fun keptJobsDir(): File = File(getApplication<Application>().filesDir, "pending_jobs").apply { mkdirs() }
++
++    private fun uriReadableNow(u: Uri): Boolean = runCatching {
++        if (u.scheme == "file") File(u.path ?: "").let { it.isFile && it.length() > 0L }
++        else getApplication<Application>().contentResolver.openInputStream(u)?.use { true } ?: false
++    }.getOrDefault(false)
++
++    /** The video, the faces, the Detect pictures and the woman / man tags on screen, saved as they change. */
++    private fun saveInputs() {
++        if (restoringInputs) return
++        runCatching {
++            val o = JSONObject()
++            o.put("video", selectedVideo?.toString() ?: "")
++            o.put("faces", JSONArray().apply { listOf(face1, face2, face3, face4).forEach { put(it?.toString() ?: "") } })
++            o.put("refs", JSONArray().apply { targetRefs.forEach { put(it?.toString() ?: "") } })
++            o.put("sex", JSONArray().apply { slotSex.forEach { put(it ?: -1) } })
++            o.put("from", JSONArray().apply { slotFromDetect.forEach { put(it) } })
++            prefs.edit().putString(INPUTS_KEY, o.toString()).apply()
++        }
++    }
++
++    /** At start: the video, faces, Detect pictures and tags of last time, where they can still be read. */
++    private fun restoreInputs() {
++        val t = prefs.getString(INPUTS_KEY, null) ?: return
++        val o = JSONObject(t)
++        fun u(v: String?): Uri? = v?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }?.takeIf { uriReadableNow(it) }
++        restoringInputs = true
++        var n = 0
++        try {
++            u(o.optString("video"))?.let { selectedVideo = it; n++ }
++            o.optJSONArray("faces")?.let { a -> for (i in 0 until minOf(4, a.length())) u(a.optString(i))?.let { setFace(i + 1, it); n++ } }
++            o.optJSONArray("refs")?.let { a -> for (i in 0 until minOf(4, a.length())) targetRefs[i] = u(a.optString(i)) }
++            o.optJSONArray("sex")?.let { a -> slotSex = (0..3).map { i -> a.optInt(i, -1).takeIf { it == 0 || it == 1 } } }
++            o.optJSONArray("from")?.let { a -> slotFromDetect = (0..3).map { i -> a.optInt(i, -1) } }
++        } finally {
++            restoringInputs = false
++        }
++        // copies no longer in use (replaced, or their slot cleared) are removed
++        val inUse = (listOf(face1, face2, face3, face4) + targetRefs).mapNotNull { it?.takeIf { x -> x.scheme == "file" }?.path }.toSet()
++        val old = System.currentTimeMillis() - 3_600_000L
++        inputsDir().listFiles()?.filter { it.path !in inUse && it.lastModified() < old }?.forEach { runCatching { it.delete() } }
++        if (n > 0) status = "Your video and faces are as you left them"
++    }
++
++    /** A job's inputs and settings, kept from its start until it is on its Space (then removed). */
++    private fun writePendingJob(
++        localId: String, uri: Uri, spaceUrl: String, label: String, trimStart: Int, trimEnd: Int, faceMode: String,
++        groupId: String?, partIndex: Int, partCount: Int, durationSec: Int, origUri: String?, origStartPct: Int, origEndPct: Int,
++        faces: List<Uri?>, refs: List<Uri?>, sexes: List<Int?>, settings: JSONObject?, attempt: Int, hadPatches: Boolean
++    ) {
++        val dir = File(keptJobsDir(), localId).apply { mkdirs() }
++        faces.take(4).forEachIndexed { i, f -> if (f != null) copyUriTo(f, File(dir, "face_${i + 1}.jpg")) }
++        refs.take(4).forEachIndexed { i, r -> if (r != null) copyUriTo(r, File(dir, "ref_${i + 1}.jpg")) }
++        val o = JSONObject()
++            .put("uri", uri.toString()).put("space", spaceUrl).put("label", label)
++            .put("trim_start", trimStart).put("trim_end", trimEnd).put("face_mode", faceMode)
++            .put("group", groupId ?: "").put("part_index", partIndex).put("part_count", partCount).put("secs", durationSec)
++            .put("orig_uri", origUri ?: "").put("orig_start", origStartPct).put("orig_end", origEndPct)
++            .put("sex", JSONArray().apply { sexes.take(4).forEach { put(it ?: -1) } })
++            .put("attempt", attempt).put("patches", hadPatches)
++        if (settings != null) o.put("settings", settings)
++        File(dir, "spec.tmp").writeText(o.toString())
++        File(dir, "spec.tmp").renameTo(File(dir, "spec.json"))
++    }
++
++    /** A job the app was closed on before it reached its Space: started again with what it was started with. False when it
++     *  cannot be (nothing kept, the video can no longer be read, marks were painted for it, or it was continued twice). */
++    private fun continueInterrupted(item: HistoryItem): Boolean {
++        val dir = File(keptJobsDir(), item.id)
++        val spec = File(dir, "spec.json").takeIf { it.isFile } ?: return false
++        val o = JSONObject(spec.readText())
++        if (o.optBoolean("patches", false) || o.optInt("attempt", 0) >= 2) return false
++        val uri = Uri.parse(o.optString("uri"))
++        if (!uriReadableNow(uri)) return false
++        val faces = (1..4).map { i -> File(dir, "face_$i.jpg").takeIf { it.isFile && it.length() > 0L }?.let { Uri.fromFile(it) } }
++        if (faces.all { it == null }) return false
++        val refs = (1..4).map { i -> File(dir, "ref_$i.jpg").takeIf { it.isFile && it.length() > 0L }?.let { Uri.fromFile(it) } }
++        val sex = o.optJSONArray("sex")?.let { a -> (0..3).map { i -> a.optInt(i, -1).takeIf { it == 0 || it == 1 } } }
++        val url = o.optString("space").ifBlank { item.spaceUrl }.trim().trimEnd('/')
++        if (url.isBlank()) return false
++        continuing.add(item.id)
++        updateHistory(item.id, status = "Replaced", eta = "The app was closed before it was sent - continued by itself")
++        viewModelScope.launch(guard) {
++            delay(3_000L)                                     // (the screen and the network come up first)
++            startRemote(
++                uri,
++                space = HfSettings(url, endpoint.trim().ifBlank { DEFAULT_ENDPOINT }, modelRepo, modelRevision),
++                label = o.optString("label").ifBlank { item.spaceLabel },
++                trimStart = o.optInt("trim_start", 0), trimEnd = o.optInt("trim_end", 100),
++                faceMode = o.optString("face_mode").ifBlank { options.faceMode },
++                groupId = o.optString("group").ifBlank { null },
++                partIndex = o.optInt("part_index", 0), partCount = o.optInt("part_count", 1),
++                durationSec = o.optInt("secs", options.durationSec),
++                origUri = o.optString("orig_uri").ifBlank { null },
++                origStartPct = o.optInt("orig_start", -1), origEndPct = o.optInt("orig_end", -1),
++                facesIn = faces, refsIn = refs, sexIn = sex,
++                settingsIn = o.optJSONObject("settings"),
++                attemptIn = o.optInt("attempt", 0) + 1,
++                prevPendingId = item.id
++            )
++            status = "A job the app was closed on before it was sent is being sent again"
++        }
++        return true
++    }
++
++    /** The settings a continued job was started with, over today's (the trim, the Detect pictures and the part are its own). */
++    private fun overlaySettings(o: JSONObject, kept: JSONObject) {
++        val own = setOf("trim_start", "trim_end", "target_refs", "part_index", "part_count", "secs", "patches")
++        val it = kept.keys()
++        while (it.hasNext()) {
++            val k = it.next()
++            if (k !in own) o.put(k, kept.get(k))
++        }
++    }
++
++    /** Kept jobs whose card is gone or finished, older than 2 days, are removed. */
++    private fun prunePendingJobs() {
++        val old = System.currentTimeMillis() - 2L * 24 * 3600 * 1000
++        val open = history.filter { it.status !in TERMINAL_STATUSES }.map { it.id }.toSet()
++        keptJobsDir().listFiles()?.filter { it.isDirectory && it.name !in open && it.lastModified() < old }
++            ?.forEach { runCatching { it.deleteRecursively() } }
++    }
++
+     private fun resolvePartFile(item: HistoryItem): File? {
+         val named = item.sourcePath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+         if (named != null) return named
+@@ -3544,6 +3713,8 @@
+         PhoenixApplication.onLowMemory = { releaseIdleBitmaps() }
+         runCatching { reportLastExit() }
+         runCatching { loadSpaceSettings() }
++        runCatching { restoreInputs() }                          // 1.2.68
++        runCatching { prunePendingJobs() }                       // 1.2.68
+         if (runCatching { Guard.inSafeMode(app) }.getOrDefault(false)) {
+             safeMode = true
+         } else {

@@ -1,0 +1,2 @@
+H168_test.kt: the new code of PhoenixViewModel.kt 1.2.68 (copyUriTo and the whole "1.2.68: what is on screen ..." block, copied verbatim) compiled with the Kotlin 2.0.21 compiler against stand-ins for the Android types it uses (Uri, ContentResolver, SharedPreferences, the view model scope), and run. Results in H168_results.txt.
+Not tested here: the Android build, and closing / reopening the app on a phone.

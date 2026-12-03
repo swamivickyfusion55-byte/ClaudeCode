@@ -1,0 +1,231 @@
+diff -ruN -x __pycache__ v11.2.219_DepthSteady/SDOS-220_Depth3DPlus.md v11.2.220_Depth3DPlus/SDOS-220_Depth3DPlus.md
+--- v11.2.219_DepthSteady/SDOS-220_Depth3DPlus.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.220_Depth3DPlus/SDOS-220_Depth3DPlus.md	2026-12-03 13:39:28.080567381 +0000
+@@ -0,0 +1,22 @@
++# SDOS-220 — Depth3DPlus: more depth in the 3D effect, and a strength setting
++
++**Pack:** v11.2.220, built on v11.2.219. Engine `aequus-1.2.220-depth3dplus`. Changes: `depth3d.py`, plus the setting
++`effect_3d_strength` (adapter, job). App 1.2.68.
++
++**Asked:** "This is coming out very well in the depth + motion.. is there any further way to enhance the effect."
++
++| | what | settings |
++|---|---|---|
++| Rounded people | A person's outline sits 35 % farther back than their middle (the middle is about 7 % of the frame's width in from the outline). As the view sways, the people turn a little, like solid figures, instead of sliding as flat cut-outs. | `round`, `round_reach` |
++| Push in and out | Once every two sways, the view moves slowly in and out. Near things grow and shrink more than far ones (looming): a second depth cue on top of the side-to-side parallax. | `push` (1.2 %) |
++| 3D strength | Subtle ×0.65, Normal ×1, Strong ×1.5: the sway, the push and the zoom that hides the border, and, in the depth look, the background's blur (×√k), dimming and shadow. | `effect_3d_strength`: subtle / normal / strong (the app's "3D strength"; missing = normal) |
++
++These apply to every mode with motion (depth motion, pop-out + motion, depth look + motion); strength also applies to the
++depth look. Ultra only, as before.
++
++## Tests (`verification/depth3d217/`)
++- **Steadiness** (people leaving, a cross-fade; largest frame-to-frame change of the effect): Normal 1.93, the same as 11.2.219;
++  Strong 2.93, scaling with the stronger effect.
++- **Faces at the sway's extremes:** no distortion at Normal or Strong (`sheet_220_sway_extremes.jpg`).
++- **Motion:** `compare_219_220_normal_strong.mp4`, side by side: 11.2.219, 11.2.220 Normal, 11.2.220 Strong.
++- **Cost:** about the same as 11.2.219 (the rounding is computed at 640 px).
+diff -ruN -x __pycache__ v11.2.219_DepthSteady/config.py v11.2.220_Depth3DPlus/config.py
+--- v11.2.219_DepthSteady/config.py	2026-12-02 17:54:53.052429452 +0000
++++ v11.2.220_Depth3DPlus/config.py	2026-12-03 13:31:02.932787924 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.219"
+-BUILD = "DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.220"
++BUILD = "Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN -x __pycache__ v11.2.219_DepthSteady/core_pipeline.py v11.2.220_Depth3DPlus/core_pipeline.py
+--- v11.2.219_DepthSteady/core_pipeline.py	2026-12-02 17:54:53.005276226 +0000
++++ v11.2.220_Depth3DPlus/core_pipeline.py	2026-12-03 13:31:02.931273175 +0000
+@@ -9162,7 +9162,8 @@
+ 
+                     def _p3(done, total):
+                         u(99, "Adding the 3D effect… %d%%" % int(100 * done / max(1, total)))
+-                    _r3 = _D3.apply_file(res, _out3, _fx3d, cancel=_cxl, progress=_p3)
++                    _r3 = _D3.apply_file(res, _out3, _fx3d, cancel=_cxl, progress=_p3,
++                                         strength=cfg.get("effect_3d_strength") or "normal")      # v11.2.220
+                     os.replace(_out3, res)
+                     logging.info("%s (%.1f s)", _r3["summary"], float(_r3["seconds"]))
+                     _fx3d_note = " · 3D: " + {"popout": "pop-out", "depth": "depth motion",
+@@ -9738,7 +9739,7 @@
+     return "cpu" if ("cpu only" in s or s.strip() == "cpu") else "gpu"
+ 
+ 
+-def submit_video(s1, s2, s3, s4, vid, secs, fps, res, quality, enhancer, swap_n, det_n, det_int, password, refs, trim_start, trim_end, face_mode, enhance_scope, device_mode, face_enhance=False, request: gr.Request = None, smooth_motion: str = "Fast (blend)", patches=None, skin_tone=None, person_gender=None, effect_3d=None):
++def submit_video(s1, s2, s3, s4, vid, secs, fps, res, quality, enhancer, swap_n, det_n, det_int, password, refs, trim_start, trim_end, face_mode, enhance_scope, device_mode, face_enhance=False, request: gr.Request = None, smooth_motion: str = "Fast (blend)", patches=None, skin_tone=None, person_gender=None, effect_3d=None, effect_3d_strength=None):
+     if vid is None:
+         return "❌ Upload a target video", _hist_html(), gr.update(choices=_get_done_choices()), _video_progress_html(), _device_status_text()
+     if s1 is None and s2 is None and s3 is None and s4 is None:
+@@ -9804,7 +9805,8 @@
+                patches=patches or None,
+                skin_tone=skin_tone or None,                      # v11.2.205 (SDOS-205)
+                person_gender=_parse_person_gender(person_gender) if person_gender is not None else None,   # v11.2.212 (SDOS-212)
+-               effect_3d=(str(effect_3d) if effect_3d not in (None, "") else None))                         # v11.2.217 (SDOS-217)
++               effect_3d=(str(effect_3d) if effect_3d not in (None, "") else None),                         # v11.2.217 (SDOS-217)
++               effect_3d_strength=(str(effect_3d_strength) if effect_3d_strength not in (None, "") else None))   # v11.2.220
+ 
+     try:
+         _save_ui_session(
+diff -ruN -x __pycache__ v11.2.219_DepthSteady/depth3d.py v11.2.220_Depth3DPlus/depth3d.py
+--- v11.2.219_DepthSteady/depth3d.py	2026-12-02 17:55:13.241916934 +0000
++++ v11.2.220_Depth3DPlus/depth3d.py	2026-12-03 13:31:02.923316685 +0000
+@@ -61,7 +61,20 @@
+     "look_shadow_off": (0.006, 0.010),   # ... its offset (right, down; share of the width) ...
+     "look_shadow_soft": 0.012,           # ... and its softness (sigma, share of the width)
+     "crf": "18", "preset": "faster",
++    # v11.2.220: more depth
++    "round": 0.35,           # the people are rounded: their outline this much farther than their middle (they turn a little, like solid
++                             # figures, instead of sliding as flat cut-outs)
++    "round_reach": 0.07,     # ... the middle is this far in from the outline (share of the width)
++    "push": 0.012,           # a slow push in and out: near things grow and shrink this much more than far ones (looming), once
++                             # every two sways
+ }
++STRENGTH = {"subtle": 0.65, "normal": 1.0, "strong": 1.5}     # v11.2.220: the app's "3D strength"
++
++
++def parse_strength(v):
++    """The app's 3D strength -> its factor (Normal for anything unknown)."""
++    s = str(v or "normal").strip().lower()
++    return float(STRENGTH.get(s, 1.0))
+ 
+ 
+ def parse_mode(v):
+@@ -112,8 +125,9 @@
+ class Effect3D:
+     """Frame by frame: apply(frame_bgr, index) -> frame_bgr. fps sets the sway's speed."""
+ 
+-    def __init__(self, mode, width, height, fps):
++    def __init__(self, mode, width, height, fps, strength="normal"):
+         self.mode = parse_mode(mode)
++        self.k = parse_strength(strength)                    # v11.2.220
+         self.W, self.H, self.fps = int(width), int(height), float(fps or 30.0)
+         s = P["work_long"] / float(max(self.W, self.H))
+         self.w, self.h = max(16, int(round(self.W * min(1.0, s)))), max(16, int(round(self.H * min(1.0, s))))
+@@ -164,21 +178,38 @@
+         return cv2.resize(m, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+ 
+     # --- the sway -------------------------------------------------------------------------------------------------------
++    def _rounded(self, alpha):
++        """v11.2.220: the people's depth, rounded: 1 in their middle, (1 - round) at their outline."""
++        r = float(P["round"])
++        if r <= 0.0:
++            return alpha
++        small = cv2.resize(alpha, (self.w, self.h), interpolation=cv2.INTER_AREA)
++        m = (small > 0.5).astype(np.uint8)
++        if not m.any():
++            return alpha
++        dist = cv2.distanceTransform(m, cv2.DIST_L2, 3)
++        core = np.clip(dist / max(1.0, float(P["round_reach"]) * self.w), 0.0, 1.0)
++        core = cv2.GaussianBlur(core, (0, 0), max(1.0, 0.01 * self.w))
++        core = cv2.resize(core, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
++        return alpha * (1.0 - r + r * core)
++
+     def _maps(self, alpha, index):
+         d = self.floor.copy()
+         if alpha is not None:
+-            d = np.maximum(d, alpha * float(P["depth_person"]))
++            d = np.maximum(d, self._rounded(alpha) * float(P["depth_person"]))
+         k = max(3, int(round(P["depth_blur"] * self.W)) | 1)
+         d = cv2.GaussianBlur(d, (0, 0), k / 2.0)
+         ph = 2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["sway_period"])
+-        A = float(P["sway_amp"]) * self.W
++        A = float(P["sway_amp"]) * self.W * self.k
+         rel = d - float(P["depth_focus"])
+         dx = A * math.sin(ph) * rel
+         dy = A * float(P["sway_vert"]) * math.sin(ph + math.pi / 2.0) * rel
+-        z = float(P["zoom"])
++        # v11.2.220: the slow push in and out - near things grow more than far ones
++        sc = 1.0 + float(P["push"]) * self.k * math.sin(ph / 2.0) * rel
++        z = 1.0 + (float(P["zoom"]) - 1.0) * self.k
+         cx, cy = (self.W - 1) / 2.0, (self.H - 1) / 2.0
+-        mx = (cx + (self.xx - cx) / z - dx).astype(np.float32)
+-        my = (cy + (self.yy - cy) / z - dy).astype(np.float32)
++        mx = (cx + (self.xx - cx) / (z * sc) - dx).astype(np.float32)
++        my = (cy + (self.yy - cy) / (z * sc) - dy).astype(np.float32)
+         return mx, my
+ 
+     def _look(self, frame, alpha):
+@@ -189,7 +220,8 @@
+         f = frame.astype(np.float32)
+         a = np.clip(alpha, 0.0, 1.0)
+         bgw = (1.0 - a)[:, :, None]
+-        sg = max(0.6, float(P["look_blur"]) * W)
++        kk = self.k
++        sg = max(0.6, float(P["look_blur"]) * W * math.sqrt(kk))
+         num = cv2.GaussianBlur(f * bgw, (0, 0), sg)
+         den = cv2.GaussianBlur(bgw, (0, 0), sg)
+         den = den[:, :, None] if den.ndim == 2 else den
+@@ -198,7 +230,8 @@
+         M = np.float32([[1, 0, ox], [0, 1, oy]])
+         sh = cv2.warpAffine(a, M, (self.W, self.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+         sh = cv2.GaussianBlur(sh, (0, 0), max(1.0, float(P["look_shadow_soft"]) * W))
+-        shade = float(P["look_dim"]) * (1.0 - float(P["look_shadow"]) * sh)
++        dim = 1.0 - (1.0 - float(P["look_dim"])) * kk
++        shade = dim * (1.0 - min(0.45, float(P["look_shadow"]) * kk) * sh)
+         bg = bg * shade[:, :, None]
+         out = f * a[:, :, None] + bg * (1.0 - a[:, :, None])
+         return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+@@ -239,8 +272,8 @@
+ 
+     def summary(self):
+         s = self.stats
+-        return ("3D (%s): %d frames, people found on %d; %d large mask changes followed at once; %.0f ms per frame%s"
+-                % (self.mode, s["frames"], s["person_frames"], s["jumps"], s["ms"] / max(1, s["frames"]),
++        return ("3D (%s, strength x%.2f): %d frames, people found on %d; %d large mask changes followed at once; %.0f ms per frame%s"
++                % (self.mode, self.k, s["frames"], s["person_frames"], s["jumps"], s["ms"] / max(1, s["frames"]),
+                    "; SEGMENTER UNAVAILABLE on %d frames - those frames are unchanged" % s["no_model"] if s["no_model"] else ""))
+ 
+ 
+@@ -255,14 +288,14 @@
+     return w, h, fps, n
+ 
+ 
+-def apply_file(src, dst, mode, cancel=None, progress=None, ffmpeg="ffmpeg"):
++def apply_file(src, dst, mode, cancel=None, progress=None, ffmpeg="ffmpeg", strength="normal"):
+     """The finished video src -> dst with the 3D effect (audio copied). Returns a summary dict. Raises on failure (the
+     caller keeps src). cancel(): True stops it (RuntimeError); progress(done, total)."""
+     mode = parse_mode(mode)
+     w, h, fps, n = _probe(src)
+     if w <= 0 or h <= 0:
+         raise RuntimeError("3D: could not read %s" % src)
+-    eff = Effect3D(mode, w, h, fps)
++    eff = Effect3D(mode, w, h, fps, strength)
+     dec = subprocess.Popen([ffmpeg, "-v", "error", "-i", src, "-map", "0:v:0",
+                             "-vf", "scale=in_color_matrix=bt709:in_range=tv:flags=accurate_rnd+full_chroma_int,format=bgr24",
+                             "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"],
+diff -ruN -x __pycache__ v11.2.219_DepthSteady/phoenix_api_adapter.py v11.2.220_Depth3DPlus/phoenix_api_adapter.py
+--- v11.2.219_DepthSteady/phoenix_api_adapter.py	2026-12-02 17:54:53.006646771 +0000
++++ v11.2.220_Depth3DPlus/phoenix_api_adapter.py	2026-12-03 13:31:02.931780545 +0000
+@@ -97,7 +97,7 @@
+         "enhance_scope", "device_mode", "smooth_motion", "target_refs",
+         "face_enhance", "skin_tone",
+         "person_gender",                                     # v11.2.212: the app's M / F per person (Detect)
+-        "effect_3d",                                         # v11.2.217: none / popout / depth / popout_depth; v11.2.218: look / look_depth (Ultra only)
++        "effect_3d", "effect_3d_strength",                   # v11.2.217; v11.2.220: subtle / normal / strong: none / popout / depth / popout_depth; v11.2.218: look / look_depth (Ultra only)
+     }
+     return {k: s[k] for k in allowed if k in s}
+ 
+@@ -621,6 +621,7 @@
+         skin_tone=_skin_setting(defaults.get("skin_tone")),
+         person_gender=defaults.get("person_gender"),         # v11.2.212 (SDOS-212)
+         effect_3d=defaults.get("effect_3d"),                 # v11.2.217 (SDOS-217)
++        effect_3d_strength=defaults.get("effect_3d_strength"),   # v11.2.220
+     )
+ 
+     message = str(result[0]) if result else ""
+diff -ruN -x __pycache__ v11.2.219_DepthSteady/swap_engine.py v11.2.220_Depth3DPlus/swap_engine.py
+--- v11.2.219_DepthSteady/swap_engine.py	2026-12-02 17:54:53.051458905 +0000
++++ v11.2.220_Depth3DPlus/swap_engine.py	2026-12-03 13:31:02.932566029 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.219-depthsteady"
++ENGINE_VERSION = "aequus-1.2.220-depth3dplus"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
