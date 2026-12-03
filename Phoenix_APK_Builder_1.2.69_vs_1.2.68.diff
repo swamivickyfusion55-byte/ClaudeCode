@@ -1,0 +1,83 @@
+diff -ruN Phoenix_APK_Builder_1.2.68_KeepInputs/src/CHANGELOG.md Phoenix_APK_Builder_1.2.69_BlurChoice/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.68_KeepInputs/src/CHANGELOG.md	2026-12-03 13:35:51.453245355 +0000
++++ Phoenix_APK_Builder_1.2.69_BlurChoice/src/CHANGELOG.md	2026-12-03 13:46:25.014303045 +0000
+@@ -1,3 +1,12 @@
++# v1.2.69 - background blur choice for the depth look
++
++- **Asked:** "Is it necessary that for 3d effect background needs to be so blurred?" - then: add the choice.
++- **Changes:** `PhoenixOptions.effect3dBlur` ("Light" by default); a "Background blur" dropdown (None / Light / Normal) shown with
++  the depth look choices; `effect_3d_blur` sent with the 3D effect. Needs Space v11.2.221.
++- **Checked here:** every source compiled with the Kotlin 2.0.21 compiler against 1.2.68's: no new error other than the ones
++  that follow from Android types the sandbox has no definitions for.
++- **Not checked here:** a Gradle / Android build and the app on a phone.
++
+ # v1.2.68 - inputs kept; jobs continue after the app is closed; 3D strength
+ 
+ - **Asked:** "the uploaded video and photos disappear immediately if the app gets closed or minimised and the job stops", and a
+diff -ruN Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/build.gradle.kts	2026-12-03 13:35:51.440140217 +0000
++++ Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/build.gradle.kts	2026-12-03 13:46:24.999654992 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 188
+-        versionName = "1.2.68"
++        versionCode = 189
++        versionName = "1.2.69"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt
+--- Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt	2026-12-03 13:35:51.429398853 +0000
++++ Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/HfSettings.kt	2026-12-03 13:46:10.354746139 +0000
+@@ -25,6 +25,8 @@
+     val effect3d: String = "None",
+     // 1.2.68: how strong the 3D effect is (Space v11.2.220+): "Subtle", "Normal", "Strong"
+     val effect3dStrength: String = "Normal",
++    // 1.2.69: the depth look's background blur (Space v11.2.221+): "None" (sharp), "Light", "Normal"
++    val effect3dBlur: String = "Light",
+     // 1.2.30: lower-belly clear skin (Space v11.2.110+): every tattoo or mark from below the navel to the waist line removed, skin evened
+     val bellyClear: Boolean = false,
+     // 1.2.31: the band's length and breadth (Space v11.2.111+), x0.5 - x1.5
+diff -ruN Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-03 13:35:51.431768210 +0000
++++ Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-03 13:46:24.989040461 +0000
+@@ -702,11 +702,17 @@
+                 Dropdown("3D strength", PhoenixViewModel.EFFECT_3D_STRENGTHS, vm.options.effect3dStrength) { v ->
+                     vm.updateOptions { it.copy(effect3dStrength = v) }
+                 }
++                // 1.2.69: the depth look's background blur (None = sharp; the darkening and the shadow stay)
++                if (vm.options.effect3d.startsWith("Depth look")) {
++                    Dropdown("Background blur", PhoenixViewModel.EFFECT_3D_BLURS, vm.options.effect3dBlur) { v ->
++                        vm.updateOptions { it.copy(effect3dBlur = v) }
++                    }
++                }
+                 Text(
+                     when (vm.options.effect3d) {
+                         "Pop-out frame" -> "Two thin white bars stand over the video; the people are drawn in front of them, so they seem to step out of the screen."
+                         "Depth motion" -> "The view sways gently; the people move against the background, as in a 3D scene."
+-                        "Depth look (no bars)" -> "No lines on the picture: the background a little softer and darker, with a faint shadow behind the people, so they stand forward of it."
++                        "Depth look (no bars)" -> "No lines on the picture: the background a little darker (and softer, as chosen under Background blur), with a faint shadow behind the people, so they stand forward of it."
+                         "Depth look + motion (no bars)" -> "The depth look with the gentle sway: the strongest 3D without any lines on the picture."
+                         else -> "Both: the gentle sway, and the people stepping in front of the white bars."
+                     } + " Added after the swap (a little extra time); needs Space v11.2.217 or newer" +
+diff -ruN Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.68_KeepInputs/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-03 13:38:51.974072448 +0000
++++ Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-03 13:46:10.355839891 +0000
+@@ -56,6 +56,7 @@
+         const val DEFAULT_ENDPOINT = "phoenix_submit_video"
+         /** 1.2.66: the 3D effect's choices (Ultra only). */
+         val EFFECT_3D_STRENGTHS = listOf("Subtle", "Normal", "Strong")      // 1.2.68
++        val EFFECT_3D_BLURS = listOf("None", "Light", "Normal")            // 1.2.69: the depth look's background blur
+         val EFFECT_3D_CHOICES = listOf("None", "Depth look (no bars)", "Depth look + motion (no bars)", "Depth motion",
+             "Pop-out frame", "Pop-out + depth motion")     // 1.2.67: the depth looks, without bars
+         const val MAX_SPACES = 21
+@@ -3053,6 +3054,7 @@
+         if (options.quality == "Ultra") effect3dKey(options.effect3d)?.let {
+             put("effect_3d", it)
+             put("effect_3d_strength", options.effect3dStrength.lowercase())      // 1.2.68 (an older Space ignores it)
++            put("effect_3d_blur", options.effect3dBlur.lowercase())              // 1.2.69 (used by the depth look only)
+         }
+         val sexArr = org.json.JSONArray()
+         sexes.forEach { g -> if (g == null) sexArr.put(org.json.JSONObject.NULL) else sexArr.put(g) }
