@@ -5,7 +5,7 @@ const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5 in
 pres.theme = { headFontFace: "Calibri", bodyFontFace: "Calibri" };
 
-const NAVY = "1A3566", NAVY2 = "003974", BURG = "7B1935", BURG2 = "97144D", GOLD = "C9A227";
+const NAVY = "003974", BURG = "97144D", GOLD = "C9A227";
 const INK = "1F2937", MUTED = "5B6472", LINE = "D9DEE7", TINT = "F3F5F9", WHITE = "FFFFFF";
 const FOOT = "Culture & Compliance Week 2027  |  11-15 January 2027";
 
@@ -26,46 +26,62 @@ function frame(slide, title, num) {
 }
 
 function keyMessage(slide, text, y) {
-  slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.5, y, w: 12.33, h: 0.62, rectRadius: 0.06, fill: { color: NAVY }, line: { color: NAVY } });
+  slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.5, y, w: 12.33, h: 0.58, rectRadius: 0.06, fill: { color: NAVY }, line: { color: NAVY } });
   slide.addText([
     { text: "KEY MESSAGE   ", options: { bold: true, color: GOLD, fontSize: 12, charSpacing: 1 } },
     { text, options: { color: WHITE, fontSize: 14 } },
-  ], { x: 0.75, y, w: 11.9, h: 0.62, valign: "middle", margin: 0, isTextBox: true });
+  ], { x: 0.75, y, w: 11.9, h: 0.58, valign: "middle", margin: 0, isTextBox: true });
 }
 
-// ================= SLIDE 4 : Culture & Compliance Week =================
+// ================= SLIDE 4 : Culture & Compliance Week (circular) =================
 {
   const s = pres.addSlide();
   frame(s, "Culture & Compliance Week 2027  :  11-15 January 2027", 4);
 
-  s.addText("Five formats, one week — building a culture where doing the right thing is second nature",
-    { x: 0.5, y: 1.3, w: 12.33, h: 0.45, fontSize: 16, italic: true, color: BURG, margin: 0, isTextBox: true });
+  const CX = 6.667, CY = 3.72, R = 1.85;          // ring centre & radius
+  const SD = 1.32, CD = 1.8;                        // satellite / centre diameters
+  const NAVY_T = "EAF0F7", BURG_T = "F7EBF1", RING = "C9D3E3";
 
+  // dashed orbit through the satellites
+  s.addShape(pres.shapes.OVAL, { x: CX - R, y: CY - R, w: 2 * R, h: 2 * R, fill: { color: WHITE, transparency: 100 },
+    line: { color: RING, width: 1.25, dashType: "dash" }, objectName: "Orbit" });
+  // centre: soft halo + core
+  s.addShape(pres.shapes.OVAL, { x: CX - 1.07, y: CY - 1.07, w: 2.14, h: 2.14, fill: { color: NAVY_T }, line: { color: NAVY_T }, objectName: "Halo" });
+  s.addShape(pres.shapes.OVAL, { x: CX - CD / 2, y: CY - CD / 2, w: CD, h: CD, fill: { color: NAVY }, line: { color: WHITE, width: 2 }, objectName: "Core",
+    shadow: { type: "outer", color: "000000", opacity: 0.18, blur: 6, offset: 2, angle: 90 } });
+  s.addText([
+    { text: "I choose", options: { breakLine: true } },
+    { text: "the right", options: { breakLine: true } },
+    { text: "thing", options: {} },
+  ], { x: CX - CD / 2 + 0.1, y: CY - CD / 2 + 0.1, w: CD - 0.2, h: CD - 0.2, fontSize: 19, bold: true, color: WHITE,
+       align: "center", valign: "middle", margin: 0, lineSpacingMultiple: 0.95, isTextBox: true });
+
+  // [name, purpose, description, angle(deg), tone, callout side]
   const items = [
-    ["EMC Video Messages", "Tone from the top", "Short leader messages, videos and emails covering HO and GOs"],
-    ["Nukkad Natak", "In-person engagement", "A street play that brings everyday dilemmas to life"],
-    ["Treasure Hunt", "In-person engagement", "Teams race through compliance clues around the office"],
-    ["Quiz Wizards 2.0", "Healthy competition", "Inter-department knockout at each office, ending in a grand final"],
-    ["Compliance Stories", "Pride in our field teams", "Real workplace moments, told in employees' own words"],
+    ["EMC Video Messages", "Tone from the top", "Short leader messages, videos and emails covering HO and GOs", -90, "N", "R"],
+    ["Quiz Wizards 2.0", "Healthy competition", "Inter-department knockout at each office, ending in a grand final", -18, "B", "R"],
+    ["Compliance Stories", "Pride in our field teams", "Real workplace moments, told in employees' own words", 54, "N", "R"],
+    ["Treasure Hunt", "In-person engagement", "Teams race through compliance clues around the office", 126, "B", "L"],
+    ["Nukkad Natak", "In-person engagement", "A street play that brings everyday dilemmas to life", 198, "N", "L"],
   ];
-  const n = items.length, gap = 0.25, x0 = 0.5, W = 12.33;
-  const cw = (W - gap * (n - 1)) / n, cy = 2.05, ch = 3.85;
-  items.forEach(([name, purpose, desc], i) => {
-    const x = x0 + i * (cw + gap);
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: cy, w: cw, h: ch, rectRadius: 0.1,
-      fill: { color: TINT }, line: { color: LINE, width: 0.75 }, objectName: `Card ${i + 1}`,
-      shadow: { type: "outer", color: "000000", opacity: 0.12, blur: 6, offset: 2, angle: 90 } });
-    // numbered badge
-    s.addShape(pres.shapes.OVAL, { x: x + 0.3, y: cy + 0.3, w: 0.62, h: 0.62, fill: { color: i % 2 ? BURG : NAVY }, line: { color: WHITE, width: 1.5 } });
-    s.addText(String(i + 1).padStart(2, "0"), { x: x + 0.3, y: cy + 0.3, w: 0.62, h: 0.62, fontSize: 16, bold: true, color: WHITE, align: "center", valign: "middle", margin: 0, isTextBox: true });
-    s.addText(name, { x: x + 0.3, y: cy + 1.1, w: cw - 0.5, h: 0.75, fontSize: 18, bold: true, color: NAVY, valign: "top", margin: 0, isTextBox: true });
-    s.addText("PURPOSE", { x: x + 0.3, y: cy + 1.9, w: cw - 0.5, h: 0.25, fontSize: 10, bold: true, color: MUTED, charSpacing: 1.5, margin: 0, isTextBox: true });
-    s.addText(purpose, { x: x + 0.3, y: cy + 2.15, w: cw - 0.5, h: 0.55, valign: "top", fontSize: 14, bold: true, color: BURG, margin: 0, isTextBox: true });
-    s.addShape(pres.shapes.LINE, { x: x + 0.3, y: cy + 2.82, w: 0.5, h: 0, line: { color: GOLD, width: 2 } });
-    s.addText(desc, { x: x + 0.3, y: cy + 2.95, w: cw - 0.5, h: 0.8, fontSize: 13, color: INK, valign: "top", margin: 0, isTextBox: true });
+  const CW = 3.55, CH = 1.15;
+  items.forEach(([name, purpose, desc, ang, tone, side], i) => {
+    const t = ang * Math.PI / 180, x = CX + R * Math.cos(t), y = CY + R * Math.sin(t);
+    const main = tone === "N" ? NAVY : BURG, tint = tone === "N" ? NAVY_T : BURG_T;
+    s.addShape(pres.shapes.OVAL, { x: x - SD / 2, y: y - SD / 2, w: SD, h: SD, fill: { color: tint }, line: { color: main, width: 1.75 },
+      objectName: `Activity ${i + 1}`, shadow: { type: "outer", color: "000000", opacity: 0.12, blur: 5, offset: 1.5, angle: 90 } });
+    s.addText(name, { x: x - SD / 2 + 0.12, y: y - SD / 2 + 0.1, w: SD - 0.24, h: SD - 0.2, fontSize: 13, bold: true, color: main,
+      align: "center", valign: "middle", margin: 0, isTextBox: true });
+    // callout beside the satellite
+    const cx = side === "R" ? x + SD / 2 + 0.2 : x - SD / 2 - 0.2 - CW;
+    s.addText([
+      { text: "PURPOSE", options: { fontSize: 10, bold: true, color: MUTED, charSpacing: 1.5, breakLine: true } },
+      { text: purpose, options: { fontSize: 14, bold: true, color: BURG, breakLine: true, paraSpaceAfter: 3 } },
+      { text: desc, options: { fontSize: 12, color: INK } },
+    ], { x: cx, y: y - CH / 2, w: CW, h: CH, align: side === "R" ? "left" : "right", valign: "middle", margin: 0, isTextBox: true });
   });
 
-  keyMessage(s, "Leadership voice, live engagement, friendly competition and field pride — all in one week.", 6.12);
+  keyMessage(s, "Leadership voice, live engagement, friendly competition and field pride — all in one week.", 6.2);
 }
 
 // ================= SLIDE : Advertisements | Regulatory Interventions =================
