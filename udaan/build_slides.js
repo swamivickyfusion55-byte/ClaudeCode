@@ -10,7 +10,7 @@ const INK = "1F2937", MUTED = "5B6472", LINE = "D9DEE7", TINT = "F3F5F9", WHITE 
 const FOOT = "Culture & Compliance Week 2027  |  11-15 January 2027";
 
 // ---------- shared frame: navy header, logo space, footer ----------
-function frame(slide, title, num) {
+function frame(slide, title, num, foot = FOOT) {
   slide.background = { color: WHITE };
   slide.addShape(pres.shapes.RECTANGLE, { x: 0, y: 0, w: 13.333, h: 1.05, fill: { color: NAVY }, line: { color: NAVY } });
   slide.addText(title, { x: 0.5, y: 0, w: 10.3, h: 1.05, fontSize: 26, bold: true, color: WHITE, valign: "middle", margin: 0, isTextBox: true });
@@ -21,7 +21,7 @@ function frame(slide, title, num) {
   // footer
   slide.addShape(pres.shapes.LINE, { x: 0.5, y: 6.95, w: 12.33, h: 0, line: { color: BURG, width: 1.25 } });
   slide.addText("INTERNAL", { x: 0.5, y: 7.0, w: 2, h: 0.35, fontSize: 10, color: "4A7A3A", margin: 0, valign: "middle", isTextBox: true });
-  slide.addText(FOOT, { x: 3.67, y: 7.0, w: 6, h: 0.35, fontSize: 10, color: MUTED, align: "center", margin: 0, valign: "middle", isTextBox: true });
+  slide.addText(foot, { x: 3.67, y: 7.0, w: 6, h: 0.35, fontSize: 10, color: MUTED, align: "center", margin: 0, valign: "middle", isTextBox: true });
   slide.addText(`SLIDE ${num}`, { x: 10.83, y: 7.0, w: 2, h: 0.35, fontSize: 10, color: MUTED, align: "right", margin: 0, valign: "middle", isTextBox: true });
 }
 
@@ -146,6 +146,47 @@ function keyMessage(slide, text, y) {
     y += rh + 0.13;
   });
   keyMessage(s, "Both matters addressed promptly; advertisement disclosures and governance controls strengthened.", y + 0.05);
+}
+
+
+// ================= SLIDE 6 : TEMPLATE — Engagement with Regulator (IFSCA) =================
+{
+  const s = pres.addSlide();
+  frame(s, "Engagement with Regulator  |  IFSCA", 6, "Engagement with Regulator  |  IFSCA");
+
+  // ---- Photo frame (left): gold offset outline + white mat + replaceable picture ----
+  const PX = 0.5, PY = 1.4, PW = 6.1, PH = 4.38;
+  s.addShape(pres.shapes.RECTANGLE, { x: PX + 0.14, y: PY + 0.14, w: PW, h: PH, fill: { color: WHITE, transparency: 100 },
+    line: { color: GOLD, width: 1.5 }, objectName: "Frame accent" });
+  s.addShape(pres.shapes.RECTANGLE, { x: PX - 0.08, y: PY - 0.08, w: PW + 0.16, h: PH + 0.16, fill: { color: WHITE },
+    line: { color: "D5DCE6", width: 0.75 }, objectName: "Frame mat",
+    shadow: { type: "outer", color: "000000", opacity: 0.15, blur: 6, offset: 2, angle: 90 } });
+  s.addImage({ path: "photo_placeholder.png", x: PX, y: PY, w: PW, h: PH, objectName: "Photo",
+    altText: "Photo placeholder - right-click and choose Change Picture" });
+
+  // ---- Text panel (right): 4 lines ----
+  const TX = 7.25, TW = 5.58;
+  s.addText("ENGAGEMENT HIGHLIGHTS", { x: TX, y: 1.4, w: TW, h: 0.3, fontSize: 11, bold: true, color: MUTED, charSpacing: 1.5, margin: 0, isTextBox: true });
+  s.addText("[Meeting / engagement title  |  date]", { x: TX, y: 1.72, w: TW, h: 0.5, fontSize: 20, bold: true, color: NAVY, margin: 0, isTextBox: true });
+
+  const lines = [
+    "Line 1 — add text here",
+    "Line 2 — add text here",
+    "Line 3 — add text here",
+    "Line 4 — add text here",
+  ];
+  const ry0 = 2.45, rh = 0.84;
+  lines.forEach((t, i) => {
+    const y = ry0 + i * rh;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: TX, y, w: TW, h: rh - 0.14, rectRadius: 0.08,
+      fill: { color: i % 2 ? "F7EBF1" : "EAF0F7" }, line: { color: i % 2 ? "F7EBF1" : "EAF0F7" }, objectName: `Line ${i + 1} panel` });
+    s.addShape(pres.shapes.OVAL, { x: TX + 0.17, y: y + (rh - 0.14 - 0.42) / 2, w: 0.42, h: 0.42, fill: { color: i % 2 ? BURG : NAVY }, line: { color: WHITE, width: 1 } });
+    s.addText(String(i + 1), { x: TX + 0.17, y: y + (rh - 0.14 - 0.42) / 2, w: 0.42, h: 0.42, fontSize: 13, bold: true, color: WHITE, align: "center", valign: "middle", margin: 0, isTextBox: true });
+    s.addText(t, { x: TX + 0.75, y, w: TW - 0.95, h: rh - 0.14, fontSize: 14, color: INK, valign: "middle", margin: 0,
+      objectName: `Line ${i + 1} text`, isTextBox: true });
+  });
+
+  keyMessage(s, "[Key takeaway from the engagement — one line]", 6.2);
 }
 
 pres.writeFile({ fileName: "Udaan_Refined_Slides.pptx" }).then(f => console.log("Wrote " + f));
