@@ -25,3 +25,8 @@ After 11.2.218 was shared (edge cases; fixed in v11.2.219):
 v11.2.221 (background blur choice), end to end and regression:
   Ultra, effect_3d=look_depth, effect_3d_strength=strong, effect_3d_blur=none: applied ("3D (look_depth, strength x1.50, background blur x0.00): 90 frames, people found on 90; 217 ms per frame", 20.5 s on a 233 s job); message "3D: depth look + motion"
   Ultra, 3D off: 221 output identical to 218 run on the same machine today (0 of 90 frames differ). (Against a 218 run of yesterday it differed by 1.1 grey levels on every frame: this machine was replaced overnight - a different CPU build gives slightly different floating-point results; the 218 rerun today matches 221 exactly.)
+
+v11.2.222 (rigid people) - warp_probe.py, uneven stretch / sideways squeeze inside the face box (worst, mean):
+  221 normal 18.5/11.1 %, 11.3/7.1 % | 221 strong 28.3/17.0 %, 17.2/10.8 % | 221 normal two people 21.6/11.0 %, 12.4/8.3 %
+  222 normal, strong, two people: 0.0 / 0.0 % (the warp over the face is a uniform scale, 0.9617 both ways)
+  steadiness (people leaving, look_depth): 1.90

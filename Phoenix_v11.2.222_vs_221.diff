@@ -1,0 +1,127 @@
+diff -ruN -x __pycache__ v11.2.221_BlurChoice/SDOS-222_RigidDepth.md v11.2.222_RigidDepth/SDOS-222_RigidDepth.md
+--- v11.2.221_BlurChoice/SDOS-222_RigidDepth.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.222_RigidDepth/SDOS-222_RigidDepth.md	2026-12-04 02:25:44.950831461 +0000
+@@ -0,0 +1,40 @@
++# SDOS-222 — RigidDepth: the 3D motion no longer changes the shape of the face
++
++**Pack:** v11.2.222, built on v11.2.221. Engine `aequus-1.2.222-rigiddepth`. Only `depth3d.py` changes. App 1.2.69, unchanged.
++
++**Asked:** "with movement the shape tends to change, e.g. when face moves it becomes a bit slimmer and then normal and so on."
++
++## What was wrong
++The depth motion shifts each point of the picture by an amount that grows with its depth. In 11.2.217-221, two things made a
++face's shift vary across the face itself, so the face was squeezed and stretched with the sway instead of moving as one piece:
++1. The depth was softened across the people's outline: the soft edge reached inside the face, so its edges moved less than its
++   middle.
++2. 11.2.220's "rounded people" moved a person's middle more than their outline (on purpose, for volume, but it bends the face).
++
++Measured on the warp itself (`warp_probe.py`, inside the face's box, every 5th frame):
++
++| | uneven stretch across the face (worst / mean) | sideways squeeze (worst / mean) |
++|---|---|---|
++| 11.2.221 Normal | 18.5 % / 11.1 % | 11.3 % / 7.1 % |
++| 11.2.221 Strong | 28.3 % / 17.0 % | 17.2 % / 10.8 % |
++| 11.2.221 Normal, two people kissing | 21.6 % / 11.0 % | 12.4 % / 8.3 % |
++| **11.2.222, all of the above** | **0.0 % / 0.0 %** | **0.0 % / 0.0 %** |
++
++## The change
++- **Rigid people:** a person's depth is the same all over them, up to and just past their outline (the mask grown by 3.5 % of
++  the width, softened only beyond that). The face is moved as one solid piece: the same shift, turn and scale for every point
++  of it. The change of depth to the background happens in the background just around the people, which takes up the motion.
++- **Rounding off:** `round` = 0 (was 0.35).
++- Unchanged: the sway, the push in and out (now a uniform scale of each person), strength, background blur, the depth look,
++  the pop-out.
++
++Switch: `P["rigid"] = 0` restores 11.2.221's behaviour.
++
++## Tests
++- Steadiness (people leaving): largest frame-to-frame change 1.90 (11.2.221: 1.94).
++- `sheet_222_rigid.jpg`: 11.2.221 / 11.2.222 at Strong, and two people at Strong with no blur. Faces keep their shape; no
++  tearing visible in the background around them.
++- About the detector-based measure (`shape_probe.py`): the face's width / height read by the face detector still swings by
++  about 4 % with 11.2.222. That is the detector reading a zoomed, resampled picture: in 11.2.222 the warp over the face is an
++  exact uniform scale (0.9617 both ways on every point), so the face cannot change shape. The warp measure above is the direct
++  one.
+diff -ruN -x __pycache__ v11.2.221_BlurChoice/config.py v11.2.222_RigidDepth/config.py
+--- v11.2.221_BlurChoice/config.py	2026-12-03 13:45:59.654758985 +0000
++++ v11.2.222_RigidDepth/config.py	2026-12-04 02:17:26.711051253 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.221"
+-BUILD = "BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.222"
++BUILD = "RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN -x __pycache__ v11.2.221_BlurChoice/depth3d.py v11.2.222_RigidDepth/depth3d.py
+--- v11.2.221_BlurChoice/depth3d.py	2026-12-03 13:45:59.646428954 +0000
++++ v11.2.222_RigidDepth/depth3d.py	2026-12-04 02:17:26.707936966 +0000
+@@ -62,9 +62,14 @@
+     "look_shadow_soft": 0.012,           # ... and its softness (sigma, share of the width)
+     "crf": "18", "preset": "faster",
+     # v11.2.220: more depth
+-    "round": 0.35,           # the people are rounded: their outline this much farther than their middle (they turn a little, like solid
++    "round": 0.0,            # v11.2.222: off (was 0.35 in 11.2.220-221: it moved a person's middle more than their outline,
++                             # which bent the face - narrower, then wider - as the view swayed). The people are rounded: their outline this much farther than their middle (they turn a little, like solid
+                              # figures, instead of sliding as flat cut-outs)
+     "round_reach": 0.07,     # ... the middle is this far in from the outline (share of the width)
++    "rigid": 1,              # v11.2.222: each person moves as one solid piece - their whole outline at their depth - and the
++                             # change of depth to the background happens OUTSIDE them, in the background around them
++                             # (11.2.217-221 softened the depth across the outline, so a face's edges moved less than its middle)
++    "rigid_band": 0.035,     # ... the background band around the people that takes up the difference (share of the width)
+     "push": 0.012,           # a slow push in and out: near things grow and shrink this much more than far ones (looming), once
+                              # every two sways
+ }
+@@ -200,12 +205,34 @@
+         core = cv2.resize(core, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+         return alpha * (1.0 - r + r * core)
+ 
++    def _person_depth(self, alpha):
++        """v11.2.222: the people's depth field. Rigid: the depth of a person is the same all over them, up to and past their
++        outline (the mask grown by the band, softened only beyond its middle), so a person - their face - is moved as one piece
++        and keeps its shape; the background just around them is what stretches. With rigid = 0: as 11.2.217-221."""
++        if not bool(int(P.get("rigid", 1))):
++            return self._rounded(alpha) * float(P["depth_person"])
++        band = max(4, int(round(float(P["rigid_band"]) * self.w)))
++        small = cv2.resize(alpha, (self.w, self.h), interpolation=cv2.INTER_AREA)
++        m = (small > 0.25).astype(np.uint8)
++        grown = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * band + 1, 2 * band + 1)))
++        soft = cv2.GaussianBlur(grown.astype(np.float32), (0, 0), band / 2.5)
++        soft = np.maximum(soft, cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (band + 1, band + 1))).astype(np.float32))
++        soft = cv2.resize(soft, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
++        return np.maximum(soft, np.clip(alpha * 4.0, 0.0, 1.0)) * float(P["depth_person"])
++
+     def _maps(self, alpha, index):
+         d = self.floor.copy()
+         if alpha is not None:
+-            d = np.maximum(d, self._rounded(alpha) * float(P["depth_person"]))
+-        k = max(3, int(round(P["depth_blur"] * self.W)) | 1)
+-        d = cv2.GaussianBlur(d, (0, 0), k / 2.0)
++            pd = self._person_depth(alpha)
++            if bool(int(P.get("rigid", 1))):
++                d = np.maximum(d, pd)          # (the people's field is already soft OUTSIDE them; not softened again)
++            else:
++                d = np.maximum(d, pd)
++                k = max(3, int(round(P["depth_blur"] * self.W)) | 1)
++                d = cv2.GaussianBlur(d, (0, 0), k / 2.0)
++        else:
++            k = max(3, int(round(P["depth_blur"] * self.W)) | 1)
++            d = cv2.GaussianBlur(d, (0, 0), k / 2.0)
+         ph = 2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["sway_period"])
+         A = float(P["sway_amp"]) * self.W * self.k
+         rel = d - float(P["depth_focus"])
+diff -ruN -x __pycache__ v11.2.221_BlurChoice/swap_engine.py v11.2.222_RigidDepth/swap_engine.py
+--- v11.2.221_BlurChoice/swap_engine.py	2026-12-03 13:45:59.654542838 +0000
++++ v11.2.222_RigidDepth/swap_engine.py	2026-12-04 02:17:26.710548659 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.221-blurchoice"
++ENGINE_VERSION = "aequus-1.2.222-rigiddepth"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
