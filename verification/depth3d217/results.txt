@@ -30,3 +30,4 @@ v11.2.222 (rigid people) - warp_probe.py, uneven stretch / sideways squeeze insi
   221 normal 18.5/11.1 %, 11.3/7.1 % | 221 strong 28.3/17.0 %, 17.2/10.8 % | 221 normal two people 21.6/11.0 %, 12.4/8.3 %
   222 normal, strong, two people: 0.0 / 0.0 % (the warp over the face is a uniform scale, 0.9617 both ways)
   steadiness (people leaving, look_depth): 1.90
+  end to end (final 222 files): Ultra, look_depth, strong, blur light - applied (224 ms per frame, 21.1 s on a 188 s job), message "3D: depth look + motion"; 3D off - identical to 11.2.221 (0 of 90 frames differ)
