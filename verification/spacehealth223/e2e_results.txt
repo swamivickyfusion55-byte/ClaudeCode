@@ -1,0 +1,7 @@
+End-to-end job, the same clip and settings on v11.2.223 and v11.2.222 (bench_pipeline.py, bar_none.mp4, 1 face, 3 s, 3D off)
+223 log: "space health: memory / disk watched; disk guard under 10 GB free (SDOS-223)"
+223 log: "Done in 303.0s - frames=90; FACE PAINTED ON 90/90 FRAMES (100%)"
+223 log: "RESOURCES: peak memory 7.2 GB of 15.7 GB; lowest free disk 17.7 GB of 252 GB (SDOS-223)"
+         (memory is the whole container's: a 1080p test job ran beside it)
+223 vs 222 output (same.py): 90 frames; frames differing 0; mean abs diff 0.00000; max 0.000
+Status reply on 223 carries health: {'mem_used_mb': 4325, 'mem_limit_mb': 16087, 'disk_free_gb': 17.7, 'disk_total_gb': 252.0}

@@ -39,6 +39,9 @@ Once the Space is running again, its own error message is gone, so the cause cou
   found that the sampler had not started (it was started before a function it uses was defined) and printed "0.0 GB" and "?";
   fixed, and the line now takes real readings at the job's start and end even without the sampler.
 - The status reply carries `health` (checked on a real reply).
+- End-to-end job on 223 and 222, same clip and settings (`verification/spacehealth223/e2e_results.txt`): the log line reads
+  "RESOURCES: peak memory 7.2 GB of 15.7 GB; lowest free disk 17.7 GB" (the whole container's memory); the output is
+  identical to 222's, 0 of 90 frames differ.
 - App 1.2.70: `verification/keepinputs168/H170_results.txt`, 23 checks pass (the reading kept, the note on a lost card, the
   automatic resend and that it happens only once, the inputs kept until the job ends, and a job watched again after the app
   was reopened dropping them only when it really ends, not when the app closes).
