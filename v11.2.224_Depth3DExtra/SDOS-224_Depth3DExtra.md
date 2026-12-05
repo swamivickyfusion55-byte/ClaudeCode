@@ -28,6 +28,12 @@ insightface's sample photo `t1.jpg` seen by a slowly panning, zooming camera (`m
 - **The depth model on the room** (`ai_depth_probe_results.txt`): rank correlation with the true depth 0.94 on the
   background (0.89 over the whole picture), the people nearer than the background behind them on every frame, 283 ms per
   frame on 2 CPU threads. Its frame-to-frame change is about twice the true change, so the effect smooths it.
+- **As the effect uses it** (smoothed, `ai_smooth_probe_results.txt`): rank correlation 0.92 on the background; it changes
+  from frame to frame as much as the true depth does (0.0097 against 0.0089; 0.023 unsmoothed).
+- **End-to-end Ultra job** (`results.txt`, item 4): Extra + AI depth applied on 60 of 60 frames, 0.92 s a frame (56 s for the
+  3D pass after a 218 s swap); the job's message reads "3D: depth look + motion (extra strong) (AI depth)".
+- **The download:** from an empty model folder, downloaded and checked in 3 s. A wrong file at the address fails the size /
+  sha256 check, is deleted, and the video is made without the AI depth ("AI depth not available" in the message).
 - **Normal is unchanged:** depth look + motion at Normal on 224 and 223 on both clips: 0 of 120 frames differ.
 - **The look** (`sheet_224_normal_extra_ai.jpg`, `zoom_room_f90.jpg`): Normal stretches a picture on the wall across the
   space next to a head as the view sways; Extra puts the wall back there. A first version showed faint double copies of the

@@ -33,3 +33,7 @@ make_scene_pan.py; 1280x720, 120 frames; 2 CPU threads)
    AI on a motion effect sends "extra strong" and "on"; AI is sent "off" with the depth look without motion and with pop-out
    only. The Space parses every value the app sends ("extra strong" -> 2.0, "on" -> on). Compile diff against 1.2.70
    (kotlin/diffcompile.py): only new-line errors of the kinds the old version has (Compose / Android / org.json names).
+
+7. The AI depth as the effect uses it (ai_smooth_probe.py; smoothed over frames, the people's area filled from around them):
+   background rank correlation 0.920 (min 0.874); frame-to-frame change 0.0097 (max 0.0226) against the true 0.0089 (max
+   0.0172) - the model's own jitter (0.023 unsmoothed) taken out.

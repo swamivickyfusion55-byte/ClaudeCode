@@ -1,0 +1,1 @@
+as used by the effect: background rank correlation median 0.920 (min 0.874); frame-to-frame change mean 0.0097 (max 0.0226), the true change mean 0.0089 (max 0.0172)
