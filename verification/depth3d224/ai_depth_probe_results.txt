@@ -1,0 +1,4 @@
+frames 120 | time per frame 283 ms (448x252, 2 threads)
+rank correlation with the true 1/z: all pixels median 0.887 (min 0.836) | background only median 0.938 (min 0.878)
+people nearer than the background behind them (normalised depth difference, median over frames): 0.53; frames where not: 0
+frame-to-frame change of the normalised depth: mean 0.0234, max 0.0692 | the true change: mean 0.0099, max 0.0187

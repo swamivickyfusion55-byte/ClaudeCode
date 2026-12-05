@@ -1,0 +1,35 @@
+v11.2.224 Depth3DExtra - test results (synthetic room clip make_room.py, and insightface's sample photo t1.jpg panned with
+make_scene_pan.py; 1280x720, 120 frames; 2 CPU threads)
+
+1. The depth model (Depth Anything V2 Small, onnx-community, revision 4472b736, sha256 afb6a5c2...) on the room, against its
+   true depth (ai_depth_probe.py; ai_depth_probe_results.txt): rank correlation 0.94 on the background (0.89 all pixels); the
+   people nearer than the background behind them on 120 of 120 frames; 283-291 ms a frame (448x252). Frame-to-frame change
+   0.023 against a true 0.010: the model jitters, so the effect smooths its depth over frames.
+   int8 export does not run on onnxruntime 1.19 (ConvInteger); fp16 is slower on CPU (395 ms): the fp32 model is used.
+
+2. Normal unchanged (run_pass.py, look_depth, normal, light; 224 vs 223, same.py):
+   room      120 frames; frames differing 0; mean abs diff 0.00000
+   scene_pan 120 frames; frames differing 0; mean abs diff 0.00000
+
+3. Extra and Extra + AI (sheet_224_normal_extra_ai.jpg, zoom_room_f90.jpg), the 3D pass alone at 720p:
+   room      Extra 642 ms/frame; Extra + AI 912 ms/frame (AI 309 ms); behind the people seen in other frames for 66 % (before the
+             half-second limit), 25 % after it; camera followed on all frames
+   scene_pan Extra 596 ms/frame; Extra + AI 906 ms/frame (AI 320 ms); behind the people seen for 3-4 % (they never move:
+             filled from around them)
+   Normal (for comparison) about 365 ms/frame.
+   Found and fixed: faint double copies of the wall pictures near the people (the background behind them kept too long while
+   the camera moved through real depth: now used for 0.5 s after last seen); haze 28 % washed the background out (now 14 %).
+
+4. End-to-end Ultra job (bench_pipeline.py, scene_pan, 1 face, 2 s / 60 frames, fx3d=look_depth fx3ds=extra fx3dai=on):
+   swap done in 217.8 s, faces painted on 60/60 frames; "3D: AI scene depth ready (99 MB) 0.4s"; the 3D pass: 60 frames, people
+   on 60, 922 ms/frame, AI depth on 60 frames 319 ms/frame (56.3 s); the job's message: "3D: depth look + motion (extra
+   strong) (AI depth)".
+
+5. The model download: from an empty model folder, downloaded and checked in 3 s, session ready. With a wrong file (another
+   export at the configured address): "the download failed its size / sha256 check", nothing left in the folder, the video
+   made without the AI depth (summary "AI scene depth UNAVAILABLE (...)", the job message says "AI depth not available").
+
+6. App 1.2.71 (H171_test.kt with the real HfSettings.kt, kotlinc 2.0.21): 6 of 6 pass - defaults off / Normal; Extra strong +
+   AI on a motion effect sends "extra strong" and "on"; AI is sent "off" with the depth look without motion and with pop-out
+   only. The Space parses every value the app sends ("extra strong" -> 2.0, "on" -> on). Compile diff against 1.2.70
+   (kotlin/diffcompile.py): only new-line errors of the kinds the old version has (Compose / Android / org.json names).
