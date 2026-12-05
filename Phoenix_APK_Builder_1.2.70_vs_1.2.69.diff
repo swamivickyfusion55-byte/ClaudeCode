@@ -1,0 +1,302 @@
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.69_BlurChoice/README.md Phoenix_APK_Builder_1.2.70_LostReason/README.md
+--- Phoenix_APK_Builder_1.2.69_BlurChoice/README.md	2026-12-03 13:46:25.014065530 +0000
++++ Phoenix_APK_Builder_1.2.70_LostReason/README.md	2026-12-05 05:19:54.346105824 +0000
+@@ -8,10 +8,20 @@
+ pinned: false
+ ---
+ 
+-# Phoenix APK Builder 1.2.69 (background blur choice for the depth look)
++# Phoenix APK Builder 1.2.70 (lost jobs: why, and sent again)
+ 
+ Upload these six files: `Dockerfile`, `app.py`, `build.sh`, `gradle.properties`, `README.md`, `source.zip`. The page title must
+-say Phoenix Mobile 1.2.69. versionCode is **189**.
++say Phoenix Mobile 1.2.70. versionCode is **190**.
++
++**1.2.70 - a job lost when its Space restarts ("not visible now ... of 12", then Lost):**
++- **Why:** with **Space v11.2.223**, every status check brings the Space's memory and disk; the app keeps the last reading (also
++  across an app restart) and the Lost card ends with it - "Last seen: memory 15.4 of 16.0 GB - nearly out of memory", or
++  "disk 2.1 of 50 GB free - nearly out of disk", or ordinary numbers when neither ran out (then the platform restarted it).
++- **A single video is sent again by itself, once**, with the video, faces, Detect pictures, tags and settings it was sent with
++  (1.2.68 kept them only until the job reached its Space; now until it ends). Parts of a split were already redone once (1.2.64).
++- Everything else as 1.2.69.
++
++## 1.2.69 (background blur choice for the depth look)
+ 
+ **1.2.69 - Background blur:** with Depth look or Depth look + motion, a **Background blur** choice under 3D strength: **None**
+ (the background as sharp as filmed; the darkening and the shadow behind the people stay), **Light** (the default: half the blur
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.69_BlurChoice/app.py Phoenix_APK_Builder_1.2.70_LostReason/app.py
+--- Phoenix_APK_Builder_1.2.69_BlurChoice/app.py	2026-12-03 13:46:25.013718874 +0000
++++ Phoenix_APK_Builder_1.2.70_LostReason/app.py	2026-12-05 05:19:54.345698410 +0000
+@@ -10,7 +10,7 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.69"
++VER = "1.2.70"
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+ INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
+@@ -105,7 +105,7 @@
+ 
+     started = time.time()
+     header = [
+-        "=== Phoenix Mobile 1.2.69 build ===",
++        "=== Phoenix Mobile 1.2.70 build ===",
+         _env_report(),
+         "",
+         "=== Launching build.sh ===",
+@@ -162,7 +162,7 @@
+     if apk_out is None:
+         yield (
+             log,
+-            "**Build reported success but PhnxMobile-1.2.69-debug.apk was not produced.** "
++            "**Build reported success but PhnxMobile-1.2.70-debug.apk was not produced.** "
+             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
+             None,
+             None,
+@@ -185,10 +185,10 @@
+             info = fh.read().strip()
+     except OSError:
+         pass
+-    if info and ("1.2.69" not in info or "versionCode 189" not in info):
++    if info and ("1.2.70" not in info or "versionCode 190" not in info):
+         yield (
+             log,
+-            "**Not offering this file.** It is not versionCode 189 (1.2.69). "
++            "**Not offering this file.** It is not versionCode 190 (1.2.70). "
+             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
+             + info + "\n```",
+             None,
+@@ -297,12 +297,12 @@
+     yield "\n".join(lines)
+ 
+ 
+-with gr.Blocks(title="Phoenix Mobile 1.2.69 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
++with gr.Blocks(title="Phoenix Mobile 1.2.70 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.69</h1>"
+-        "<p>versionCode 189. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
++        "<div id='phx-head'><h1>Phoenix Mobile 1.2.70</h1>"
++        "<p>versionCode 190. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
+         "Tap draws a free shape on the dark patch, at most 4 square inches. "
+-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.69-debug.apk</a>.</p></div>"
++        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.70-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
+@@ -380,7 +380,7 @@
+     def phoenix_apk(request: Request):
+         path = _official_apk()
+         if path is None:
+-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.69-debug.apk yet. Press Build APK first.")
++            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.70-debug.apk yet. Press Build APK first.")
+         size = os.path.getsize(path)
+         name = os.path.basename(path)
+         common = {
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.69_BlurChoice/build.sh Phoenix_APK_Builder_1.2.70_LostReason/build.sh
+--- Phoenix_APK_Builder_1.2.69_BlurChoice/build.sh	2026-12-03 13:46:24.994921775 +0000
++++ Phoenix_APK_Builder_1.2.70_LostReason/build.sh	2026-12-05 05:19:54.327945825 +0000
+@@ -5,7 +5,7 @@
+ cd "$ROOT/source"
+ # The file name follows the app version, so the page and the APK cannot disagree.
+ VER="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+-VER="${VER:-1.2.69}"
++VER="${VER:-1.2.70}"
+ 
+ echo "=== Phoenix v$VER static release audit ==="
+ python3 -u tools/audit/m3_audit.py .
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.69_BlurChoice/src/CHANGELOG.md Phoenix_APK_Builder_1.2.70_LostReason/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.69_BlurChoice/src/CHANGELOG.md	2026-12-03 13:46:25.014303045 +0000
++++ Phoenix_APK_Builder_1.2.70_LostReason/src/CHANGELOG.md	2026-12-05 05:28:08.697408847 +0000
+@@ -1,3 +1,18 @@
++# v1.2.70 - lost jobs: the Space's state when last seen; a lost single video sent again
++
++- **Asked:** a job reaching about 75 % then "Job ... not visible now - still checking (4 of 12)", often: "Please fix this."
++- **What it is:** the Space restarted and forgot the job (a free Space has no persistent disk). The app cannot stop a restart;
++  it can say why, and not lose the work.
++- **Changes (PhoenixViewModel.kt):** `noteHealth` keeps the `health` of each status reply (Space v11.2.223+) per job (prefs,
++  at most every 30 s); `lostHealthNote` adds it to the Lost card, flagged "nearly out of memory" (90 %+) or "nearly out of
++  disk" (under 3 GB); a job's kept inputs stay until the job ends (not only until it reaches its Space; a job watched again
++  after the app was reopened drops them when it really ends, not when the app closes); `resendLost` sends a lost single video
++  again, only once (`continueInterrupted` from a copy of its kept inputs, marked as continued so it is never resent twice).
++- **Checked here:** every source compiled with the Kotlin 2.0.21 compiler against 1.2.69's: no new error other than the ones that
++  follow from Android types the sandbox has no definitions for; the new code compiled verbatim against stand-ins and run
++  (23 checks, verification/keepinputs168).
++- **Not checked here:** a Gradle / Android build and the app on a phone.
++
+ # v1.2.69 - background blur choice for the depth look
+ 
+ - **Asked:** "Is it necessary that for 3d effect background needs to be so blurred?" - then: add the choice.
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.70_LostReason/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/build.gradle.kts	2026-12-03 13:46:24.999654992 +0000
++++ Phoenix_APK_Builder_1.2.70_LostReason/src/app/build.gradle.kts	2026-12-05 05:19:54.332124555 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 189
+-        versionName = "1.2.69"
++        versionCode = 190
++        versionName = "1.2.70"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.70_LostReason/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.69_BlurChoice/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-03 13:46:10.355839891 +0000
++++ Phoenix_APK_Builder_1.2.70_LostReason/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-05 05:27:31.817896472 +0000
+@@ -82,6 +82,8 @@
+             "Interrupted", "Downloading", "Merged",
+             "Lost", "Missing"                                         // 1.2.63: neither is using its Space
+         )
++        /** 1.2.70: card states after which a job's kept inputs are no longer needed ("Monitoring stopped" is the app closing). */
++        private val KEPT_INPUTS_DONE = setOf("Done", "Failed", "Replaced", "Lost", "Cancelled", "Canceled", "Expired", "Merged", "Error")
+         private const val PREFS = "phoenix_history"
+         private const val HISTORY_KEY = "items"
+         private const val INPUTS_KEY = "inputs_v1"                 // 1.2.68: the video, faces, Detect pictures and tags on screen
+@@ -2525,7 +2527,7 @@
+                 updateHistory(localId, name = "Ph ${jobId}", status = "Queued", remoteJobId = jobId, progress = PROGRESS_SUBMIT, eta = "Queued")
+                 // 1.2.68: on its Space now - the job runs there whatever happens to the app; nothing more to keep
+                 endGuard()
+-                runCatching { File(keptJobsDir(), localId).deleteRecursively() }
++                // 1.2.70: this job's own inputs are kept until it ends (if its Space restarts and loses it, it is sent again)
+                 prevPendingId?.let { runCatching { File(keptJobsDir(), it).deleteRecursively() } }   // (its faces were sent: no longer needed)
+                 pollPhoenixJob(targetSpace, jobId, localId)
+                 break
+@@ -2658,19 +2660,26 @@
+                         val autoKey = lostItem?.let { "${it.groupId}#${it.partIndex}" }
+                         if (lostItem != null && part && autoKey != null &&
+                             (autoRedone.merge(autoKey, 1) { a, b -> a + b } ?: 1) <= 1) {
+-                            updateHistory(localId, status = "Lost", eta = "The Space restarted and lost job $jobId. Running this part again…")
++                            updateHistory(localId, status = "Lost", eta = "The Space restarted and lost job $jobId. Running this part again…" +
++                                lostHealthNote(localId))
+                             status = "Job $jobId was lost when the Space restarted. Part ${lostItem.partIndex + 1} is run again."
+                             viewModelScope.launch { delay(20_000L); redoSplitPart(localId) }
+                             return
+                         }
++                        val seen = lostHealthNote(localId)               // 1.2.70: the Space's memory and disk when last seen
++                        // 1.2.70: a single video (not a part) is sent again by itself - once - with what it was sent with
++                        if (lostItem != null && !part && runCatching { resendLost(lostItem, jobId, seen) }.getOrDefault(false)) {
++                            status = "Job $jobId was lost when the Space restarted. The video is sent again.$seen"
++                            return
++                        }
+                         updateHistory(
+                             localId,
+                             status = "Lost",
+-                            eta = if (part) "The Space restarted and lost job $jobId. Tap Redo part."
+-                            else "The Space restarted and lost job $jobId. Send the video again."
++                            eta = (if (part) "The Space restarted and lost job $jobId. Tap Redo part."
++                            else "The Space restarted and lost job $jobId. Send the video again.") + seen
+                         )
+                         status = "Job $jobId is no longer on the Space (it restarted). " +
+-                            if (part) "Tap Redo part on its card." else "Send the video again."
++                            (if (part) "Tap Redo part on its card." else "Send the video again.") + seen
+                         return
+                     }
+                     updateHistory(
+@@ -2692,6 +2701,7 @@
+                 status = "Space did not answer for job $jobId. Still watching. ${why}"
+                 continue
+             }
++            r.optJSONObject("health")?.let { h -> noteHealth(localId, h) }       // 1.2.70 (Space v11.2.223+)
+             val state = r.optString("status", "processing")
+             val p = r.optInt("progress", -1)
+             // 1.2.61: the Space's 0-100 % is shown as 40-96 % of the card (after the upload, before the download)
+@@ -3527,8 +3537,12 @@
+ 
+     /** A job the app was closed on before it reached its Space: started again with what it was started with. False when it
+      *  cannot be (nothing kept, the video can no longer be read, marks were painted for it, or it was continued twice). */
+-    private fun continueInterrupted(item: HistoryItem): Boolean {
+-        val dir = File(keptJobsDir(), item.id)
++    private fun continueInterrupted(
++        item: HistoryItem,
++        dirName: String = item.id,
++        note: String = "The app was closed before it was sent - continued by itself"
++    ): Boolean {
++        val dir = File(keptJobsDir(), dirName)
+         val spec = File(dir, "spec.json").takeIf { it.isFile } ?: return false
+         val o = JSONObject(spec.readText())
+         if (o.optBoolean("patches", false) || o.optInt("attempt", 0) >= 2) return false
+@@ -3541,7 +3555,7 @@
+         val url = o.optString("space").ifBlank { item.spaceUrl }.trim().trimEnd('/')
+         if (url.isBlank()) return false
+         continuing.add(item.id)
+-        updateHistory(item.id, status = "Replaced", eta = "The app was closed before it was sent - continued by itself")
++        updateHistory(item.id, status = "Replaced", eta = note)
+         viewModelScope.launch(guard) {
+             delay(3_000L)                                     // (the screen and the network come up first)
+             startRemote(
+@@ -3558,13 +3572,63 @@
+                 facesIn = faces, refsIn = refs, sexIn = sex,
+                 settingsIn = o.optJSONObject("settings"),
+                 attemptIn = o.optInt("attempt", 0) + 1,
+-                prevPendingId = item.id
++                prevPendingId = dirName
+             )
+             status = "A job the app was closed on before it was sent is being sent again"
+         }
+         return true
+     }
+ 
++    // ---- 1.2.70: the Space's memory and disk, kept per job; a job lost to a restart says what they were -----------------------
++    private val lastHealth = java.util.concurrent.ConcurrentHashMap<String, String>()
++    private val healthSavedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
++
++    /** "memory 15.2 of 16.0 GB, disk 3.1 of 50 GB free" from a status reply's health (Space v11.2.223+), kept for the job. */
++    private fun noteHealth(localId: String, h: JSONObject) {
++        val used = h.optDouble("mem_used_mb", Double.NaN)
++        val lim = h.optDouble("mem_limit_mb", Double.NaN)
++        val free = h.optDouble("disk_free_gb", Double.NaN)
++        val tot = h.optDouble("disk_total_gb", Double.NaN)
++        val parts = mutableListOf<String>()
++        if (!used.isNaN()) parts += "memory %.1f%s GB".format(used / 1024.0, if (lim.isNaN()) "" else " of %.1f".format(lim / 1024.0))
++        if (!free.isNaN()) parts += "disk %.1f%s GB free".format(free, if (tot.isNaN()) "" else " of %.0f".format(tot))
++        if (parts.isEmpty()) return
++        var text = parts.joinToString(", ")
++        if (!used.isNaN() && !lim.isNaN() && lim > 0 && used >= 0.9 * lim) text += " - nearly out of memory"
++        if (!free.isNaN() && free < 3.0) text += " - nearly out of disk"
++        lastHealth[localId] = text
++        val now = System.currentTimeMillis()
++        if (now - (healthSavedAt[localId] ?: 0L) >= 30_000L) {          // (kept across an app restart, written at most every 30 s)
++            healthSavedAt[localId] = now
++            runCatching { prefs.edit().putString("health_$localId", text).apply() }
++        }
++    }
++
++    /** " Last seen: memory ... (Space ...)." for a lost job's card, or "" when the Space never sent its health (older Space). */
++    private fun lostHealthNote(localId: String): String {
++        val t = lastHealth[localId] ?: runCatching { prefs.getString("health_$localId", null) }.getOrNull() ?: return ""
++        runCatching { prefs.edit().remove("health_$localId").apply() }
++        return " Last seen: $t."
++    }
++
++    /** A single video lost when its Space restarted: sent again once, with what it was sent with (its kept inputs and settings). */
++    private fun resendLost(item: HistoryItem, jobId: String, seen: String): Boolean {
++        val dir = File(keptJobsDir(), item.id)
++        if (!File(dir, "spec.json").isFile) return false
++        val copy = File(keptJobsDir(), item.id + "-lost")
++        copy.deleteRecursively()
++        if (!dir.copyRecursively(copy, overwrite = true)) return false          // (this job's own folder goes when it ends)
++        // only once: the resent job counts as continued already (attempt 2 is never continued or resent again)
++        runCatching {
++            val sp = File(copy, "spec.json"); val o = JSONObject(sp.readText())
++            if (o.optInt("attempt", 0) < 1) { o.put("attempt", 1); sp.writeText(o.toString()) }
++        }
++        val ok = continueInterrupted(item, dirName = copy.name,
++            note = "The Space restarted and lost job $jobId - sent again by itself.$seen")
++        if (!ok) copy.deleteRecursively()
++        return ok
++    }
++
+     /** The settings a continued job was started with, over today's (the trim, the Detect pictures and the part are its own). */
+     private fun overlaySettings(o: JSONObject, kept: JSONObject) {
+         val own = setOf("trim_start", "trim_end", "target_refs", "part_index", "part_count", "secs", "patches")
+@@ -3625,6 +3689,9 @@
+                 }
+             } finally {
+                 parallelJobs.remove(item.id)
++                // 1.2.70: a resumed job that really ended drops its kept inputs (a lost one was copied first); not on app close
++                val st = history.firstOrNull { it.id == item.id }?.status
++                if (st in KEPT_INPUTS_DONE) runCatching { File(keptJobsDir(), item.id).deleteRecursively() }
+                 syncRunning()
+             }
+         }

@@ -1,0 +1,12 @@
+WARNING:root:DISK GUARD: free disk was under 10 GB - deleted 0.0 GB of old uploads / results (now 1.0 GB free)
+WARNING:root:DISK GUARD: free disk was under 10 GB - deleted 0.0 GB of old uploads / results (now 40.0 GB free)
+PASS snapshot: memory used and limit, disk free and total  [{'mem_used_mb': 4786, 'mem_limit_mb': 16087, 'disk_free_gb': 17.7, 'disk_total_gb': 252.0}]
+PASS snapshot is cached (2 s)
+PASS the job's log line: peak memory and lowest free disk  [RESOURCES: peak memory 15.2 GB of 15.7 GB; lowest free disk 7.2 GB of 252 GB (SDOS-223)]
+PASS a job finished twice / never started: no line
+PASS guard deletes: uploads over 2 h (not in use), results over 3 h  [2048]
+PASS guard keeps: an upload in use by a running job, an upload under 2 h, a result under 3 h
+PASS guard stops once LOW_DISK_GB + 5 GB are free (oldest first)
+PASS sampler records the running job's memory and free disk  [{'mem_mb': 4786.265625, 'disk_gb': 17.66048812866211, 't0': 1796448228.6642642}]
+PASS a finished job is not re-created by the sampler
+PASS the RESOURCES line has real numbers even without a sampler pass  [RESOURCES: peak memory 4.7 GB of 15.7 GB; lowest free disk 17.7 GB of 252 GB (SDOS-223)]

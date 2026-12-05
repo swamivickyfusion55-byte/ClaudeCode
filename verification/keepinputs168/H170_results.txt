@@ -1,0 +1,23 @@
+PASS video, both faces, the Detect picture, the tags and the slot links come back  [Your video and faces are as you left them]
+PASS restoring does not overwrite what is saved half way (setFace during restore saves nothing)
+PASS a face no longer readable is left out; the others come back
+PASS nothing saved: nothing restored, no crash
+PASS the job's spec and the copies of its face and Detect picture are kept  [[face_1.jpg, ref_1.jpg, spec.json]]
+PASS continued: the same video, Space, trim, part, face, Detect picture, tags and settings; attempt 1; replaces JOB-1  [{uri=content://video/1, space=https://s1.hf.space, label=Space 1, trim=10-60, faceMode=2 faces, group=G1, part=1/3, secs=120, faces=[face_1.jpg, null, null, null], refs=[ref_1.jpg, null, null, null], sex=[0, 1, null, null], settings={"target_refs":[],"effect_3d":"look_depth","quality":"Ultra","trim_start":10}, attempt=1, prev=JOB-1}]
+PASS the old card is marked Replaced  [[JOB-1:Replaced:The app was closed before it was sent - continued by itself]]
+PASS not continued: a job with painted marks, one continued twice, one whose video is gone, one with nothing kept
+PASS overlay: quality and 3D from the kept settings; trim, Detect pictures and part from today's  [{"target_refs":["srv/ref1"],"part_index":2,"effect_3d":"popout","quality":"Ultra","trim_start":3}]
+PASS prune: kept for an open card (JOB-3), removed for a finished (JOB-2) or absent (JOB-4) one, new ones kept
+PASS lost note: memory and disk, both flagged nearly out  [ Last seen: memory 15.2 of 16.0 GB, disk 2.4 of 50 GB free - nearly out of memory - nearly out of disk.]
+PASS the reading survives an app restart (prefs), and is removed once used
+PASS after an app restart the saved reading is used; an ordinary one has no warning  [{}]
+PASS an older Space (no health): no note
+PASS lost single video: sent again from a copy of its kept inputs (its own folder untouched until it ends)  [{uri=content://video/1, space=https://s1.hf.space, label=Space 1, trim=10-60, faceMode=2 faces, group=G1, part=1/3, secs=120, faces=[face_1.jpg, null, null, null], refs=[null, null, null, null], sex=[1, null, null, null], settings={"target_refs":[],"effect_3d":"look_depth","quality":"Ultra","trim_start":10}, attempt=2, prev=JOB-L-lost}]
+PASS the lost card says so, with the Space's state  [[JOB-L:Replaced:The Space restarted and lost job ABCD1234 - sent again by itself. Last seen: memory 15.4 of 16.0 GB - nearly out of memory.]]
+PASS no kept inputs (a job from an older app): not sent again
+PASS resumed job ending as 'Monitoring stopped': kept inputs kept
+PASS resumed job ending as 'Done': kept inputs removed
+PASS resumed job ending as 'Replaced': kept inputs removed
+PASS resumed job ending as 'Missing': kept inputs kept
+PASS a resent video lost again is not sent a second time
+PASS the copy was marked as continued (attempt 1, so the resent job is attempt 2)
