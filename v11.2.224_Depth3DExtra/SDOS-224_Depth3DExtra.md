@@ -34,6 +34,7 @@ insightface's sample photo `t1.jpg` seen by a slowly panning, zooming camera (`m
   3D pass after a 218 s swap); the job's message reads "3D: depth look + motion (extra strong) (AI depth)".
 - **The download:** from an empty model folder, downloaded and checked in 3 s. A wrong file at the address fails the size /
   sha256 check, is deleted, and the video is made without the AI depth ("AI depth not available" in the message).
+- **3D off is unchanged:** an Ultra job with 3D off on 224 and 223: 0 of 60 frames differ.
 - **Normal is unchanged:** depth look + motion at Normal on 224 and 223 on both clips: 0 of 120 frames differ.
 - **The look** (`sheet_224_normal_extra_ai.jpg`, `zoom_room_f90.jpg`): Normal stretches a picture on the wall across the
   space next to a head as the view sways; Extra puts the wall back there. A first version showed faint double copies of the

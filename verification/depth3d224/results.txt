@@ -37,3 +37,6 @@ make_scene_pan.py; 1280x720, 120 frames; 2 CPU threads)
 7. The AI depth as the effect uses it (ai_smooth_probe.py; smoothed over frames, the people's area filled from around them):
    background rank correlation 0.920 (min 0.874); frame-to-frame change 0.0097 (max 0.0226) against the true 0.0089 (max
    0.0172) - the model's own jitter (0.023 unsmoothed) taken out.
+
+8. Ultra with 3D off, the same job on 224 and 223 (bench_pipeline.py, scene_pan, 1 face, 2 s): faces painted on 60/60 frames;
+   output 224 vs 223: 60 frames; frames differing 0; mean abs diff 0.00000.
