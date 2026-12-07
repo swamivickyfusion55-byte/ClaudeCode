@@ -4,7 +4,8 @@ pictures, two boxes at different distances) seen by a camera drifting slowly sid
 the true depth z (1/4 resolution) and the people's mask. For testing the 3D effect's scene depth; synthetic, no user footage."""
 import sys, os, math, numpy as np, cv2
 OUT, PHOTO, PACK = sys.argv[1], sys.argv[2], sys.argv[3]
-STATIC = len(sys.argv) > 4 and sys.argv[4] == "static"      # the people stand still (the common case: what is behind them is never seen)
+STATIC = len(sys.argv) > 4 and sys.argv[4] in ("static", "still")
+STILL = len(sys.argv) > 4 and sys.argv[4] == "still"       # a still camera too (only the 3D effect moves things)      # the people stand still (the common case: what is behind them is never seen)
 sys.path.insert(0, PACK)
 import depth3d as D3
 W, H, FPS, N = 1280, 720, 30, 120
@@ -75,7 +76,7 @@ vf = cv2.VideoWriter(OUT[:-4] + "_fg.avi", cv2.VideoWriter_fourcc(*"MJPG"), FPS,
 va = cv2.VideoWriter(OUT[:-4] + "_alpha.avi", cv2.VideoWriter_fourcc(*"MJPG"), FPS, (W, H))         # and their true alpha
 Z, M = [], []
 for i in range(N):
-    cx = 0.25 * math.sin(2 * math.pi * i / N)          # the camera drifts sideways (real parallax in the clip)
+    cx = 0.0 if STILL else 0.25 * math.sin(2 * math.pi * i / N)          # the camera drifts sideways (real parallax in the clip)
     img, z = render(cx)
     vc.write(img)
     x_world = 0.15 if STATIC else -1.0 + 2.0 * i / (N - 1)                  # the people walk from left to right (or stand still)
