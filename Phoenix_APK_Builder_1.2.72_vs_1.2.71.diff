@@ -1,0 +1,264 @@
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.71_Depth3DExtra/README.md Phoenix_APK_Builder_1.2.72_AutoMerge/README.md
+--- Phoenix_APK_Builder_1.2.71_Depth3DExtra/README.md	2026-12-05 06:42:34.495666825 +0000
++++ Phoenix_APK_Builder_1.2.72_AutoMerge/README.md	2026-12-07 14:15:12.536546967 +0000
+@@ -8,15 +8,25 @@
+ pinned: false
+ ---
+ 
+-# Phoenix APK Builder 1.2.71 (Extra strong 3D and AI scene depth)
++# Phoenix APK Builder 1.2.72 (merge of every finished split; Extra strong without ghosts)
+ 
+ Upload these six files: `Dockerfile`, `app.py`, `build.sh`, `gradle.properties`, `README.md`, `source.zip`. The page title must
+-say Phoenix Mobile 1.2.71. versionCode is **191**.
++say Phoenix Mobile 1.2.72. versionCode is **192**.
+ 
+-**1.2.71 - a stronger 3D (needs Space v11.2.224; Ultra):**
+-- **3D strength: Extra strong** - twice the sway, with the background drawn as its own layer (what is behind the people put
+-  back, so nothing stretches around them), a light distance haze on the background, and a slow push in and out. Sent as
+-  `effect_3d_strength: extra strong`.
++**1.2.72 - the automatic merge:** a split whose parts are all finished is merged from EVERY place a part can become Done. Before,
++only the normal download path asked for the merge; a part marked Done because its file was already saved (the app was closed or
++frozen while it came down), saved by another step, or found again when the app was reopened never did, so the last part could
++finish and nothing merged. Now each of those asks, and when the app is opened a split that finished (within 3 days) while it was
++away is merged after a few seconds. A group is merged once for the same set of parts (a merge that failed is not tried in a loop:
++tap **Merge parts now**); a part redone afterwards makes a new set and is merged again. Needs nothing from the Space. Works with
++the **Auto-merge** switch (Advanced controls); **Merge parts now** works for any complete split, whatever its age.
++**Extra strong text:** now describes the single-warp Extra of Space v11.2.225 (needs Space v11.2.225; 224 shows ghost shapes).
++
++## 1.2.71 (Extra strong 3D and AI scene depth)
++
++**1.2.71 - a stronger 3D (Ultra):**
++- **3D strength: Extra strong** - twice the sway and a slow push in and out (Space v11.2.225: with a wider soft band around the
++  people; 224 drew the background as a separate layer, which left ghost shapes). Sent as `effect_3d_strength: extra strong`.
+ - **AI scene depth** - a switch under 3D strength, shown with Depth motion, Pop-out + depth motion and Depth look + motion: an AI
+   depth model gives every object its own depth (a table moves more than the wall behind it). About 0.3 s more per frame. Sent as
+   `effect_3d_ai: on / off` (only "on" with an effect that moves). An older Space ignores both.
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.71_Depth3DExtra/app.py Phoenix_APK_Builder_1.2.72_AutoMerge/app.py
+--- Phoenix_APK_Builder_1.2.71_Depth3DExtra/app.py	2026-12-05 06:37:46.341936404 +0000
++++ Phoenix_APK_Builder_1.2.72_AutoMerge/app.py	2026-12-07 13:22:21.128122917 +0000
+@@ -10,7 +10,7 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.71"
++VER = "1.2.72"
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+ INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
+@@ -105,7 +105,7 @@
+ 
+     started = time.time()
+     header = [
+-        "=== Phoenix Mobile 1.2.71 build ===",
++        "=== Phoenix Mobile 1.2.72 build ===",
+         _env_report(),
+         "",
+         "=== Launching build.sh ===",
+@@ -162,7 +162,7 @@
+     if apk_out is None:
+         yield (
+             log,
+-            "**Build reported success but PhnxMobile-1.2.71-debug.apk was not produced.** "
++            "**Build reported success but PhnxMobile-1.2.72-debug.apk was not produced.** "
+             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
+             None,
+             None,
+@@ -185,10 +185,10 @@
+             info = fh.read().strip()
+     except OSError:
+         pass
+-    if info and ("1.2.71" not in info or "versionCode 191" not in info):
++    if info and ("1.2.72" not in info or "versionCode 192" not in info):
+         yield (
+             log,
+-            "**Not offering this file.** It is not versionCode 191 (1.2.71). "
++            "**Not offering this file.** It is not versionCode 192 (1.2.72). "
+             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
+             + info + "\n```",
+             None,
+@@ -297,12 +297,12 @@
+     yield "\n".join(lines)
+ 
+ 
+-with gr.Blocks(title="Phoenix Mobile 1.2.71 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
++with gr.Blocks(title="Phoenix Mobile 1.2.72 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.71</h1>"
+-        "<p>versionCode 191. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
++        "<div id='phx-head'><h1>Phoenix Mobile 1.2.72</h1>"
++        "<p>versionCode 192. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
+         "Tap draws a free shape on the dark patch, at most 4 square inches. "
+-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.71-debug.apk</a>.</p></div>"
++        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.72-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
+@@ -380,7 +380,7 @@
+     def phoenix_apk(request: Request):
+         path = _official_apk()
+         if path is None:
+-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.71-debug.apk yet. Press Build APK first.")
++            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.72-debug.apk yet. Press Build APK first.")
+         size = os.path.getsize(path)
+         name = os.path.basename(path)
+         common = {
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.71_Depth3DExtra/build.sh Phoenix_APK_Builder_1.2.72_AutoMerge/build.sh
+--- Phoenix_APK_Builder_1.2.71_Depth3DExtra/build.sh	2026-12-05 06:37:46.341822773 +0000
++++ Phoenix_APK_Builder_1.2.72_AutoMerge/build.sh	2026-12-07 13:22:21.128038873 +0000
+@@ -5,7 +5,7 @@
+ cd "$ROOT/source"
+ # The file name follows the app version, so the page and the APK cannot disagree.
+ VER="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+-VER="${VER:-1.2.71}"
++VER="${VER:-1.2.72}"
+ 
+ echo "=== Phoenix v$VER static release audit ==="
+ python3 -u tools/audit/m3_audit.py .
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/CHANGELOG.md Phoenix_APK_Builder_1.2.72_AutoMerge/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/CHANGELOG.md	2026-12-05 06:42:34.500160748 +0000
++++ Phoenix_APK_Builder_1.2.72_AutoMerge/src/CHANGELOG.md	2026-12-07 14:15:12.536809196 +0000
+@@ -1,3 +1,19 @@
++# v1.2.72 - the automatic merge from every Done path; Extra strong text for Space 225
++
++- **Asked:** "merge is not happening after all videos are completed" and "will it also merge a job which already got completed
++  and merge did not happen".
++- **Cause found:** only the normal download path of `pollPhoenixJob` asked for the automatic merge. The three "already saved"
++  paths and `resumeOne` set a part to Done and never asked. **Changes (PhoenixViewModel.kt):** `maybeAutoMerge(gid)` (asked from
++  all of them and from the normal path; once per set of parts, so a failed merge is not looped) and `autoMergeSweep()` (5 s after
++  the app resumes its jobs: a split finished within 3 days that nobody merged is merged).
++- **Checked here:** SplitLogic.kt compiled as it is with the rule verbatim (11 checks: the last part Done by each path; a part
++  still missing; asked again; a part redone; a lost part replaced by its redo; the sweep; an old split and an already merged
++  one left alone; Auto-merge off; two groups), verification/depth3d224/H172_test.kt. Every source compiled with the Kotlin
++  2.0.21 compiler against 1.2.71's (error-set difference).
++- **Not checked here:** a Gradle / Android build and the app on a phone; that this was the cause on the user's phone (the
++  status line under Merge parts now says what a merge waits for or why it failed).
++- **MainActivity.kt:** the Extra strong note describes Space v11.2.225.
++
+ # v1.2.71 - Extra strong 3D and the AI scene depth
+ 
+ - **Asked:** "Can there be a further optimised stronger effect created in depth + motion", then "Please create one with 1 to 4 and
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.72_AutoMerge/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/app/build.gradle.kts	2026-12-05 06:37:46.341757272 +0000
++++ Phoenix_APK_Builder_1.2.72_AutoMerge/src/app/build.gradle.kts	2026-12-07 13:22:21.127990441 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 191
+-        versionName = "1.2.71"
++        versionCode = 192
++        versionName = "1.2.72"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.72_AutoMerge/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-05 06:37:46.341616703 +0000
++++ Phoenix_APK_Builder_1.2.72_AutoMerge/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-07 14:15:12.535938443 +0000
+@@ -704,8 +704,8 @@
+                 }
+                 if (vm.options.effect3dStrength == "Extra strong") {
+                     Text(
+-                        "Extra strong: twice the sway; the background is drawn as its own layer with what is behind the people put back " +
+-                            "(no stretching), a light distance haze and a slow push in and out. Needs Space v11.2.224 or newer.",
++                        "Extra strong: twice the sway, a slow push in and out, and a wider soft band around the people so the background " +
++                            "stretches as gently as with Strong (no ghost shapes). Needs Space v11.2.225 or newer.",
+                         color = Muted, fontSize = 11.sp
+                     )
+                 }
+@@ -724,7 +724,7 @@
+                     }
+                     Text(
+                         "An AI depth model gives every object its own depth: a table or a chair moves more than the wall behind it. " +
+-                            "About 0.3 s more per frame. Needs Space v11.2.224 or newer.",
++                            "About 0.3 s more per frame. Needs Space v11.2.225 or newer (224 shows ghost shapes beside the people).",
+                         color = Muted, fontSize = 11.sp
+                     )
+                 }
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.72_AutoMerge/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.71_Depth3DExtra/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-05 06:37:46.341020595 +0000
++++ Phoenix_APK_Builder_1.2.72_AutoMerge/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-07 13:22:21.127738123 +0000
+@@ -2283,6 +2283,33 @@
+         return gone.distinct().sorted()
+     }
+ 
++    /** 1.2.72: the parts each group was last merged (or tried) with, so a merge that failed is not tried again in a loop. */
++    private val autoMergeTried = java.util.concurrent.ConcurrentHashMap<String, String>()
++
++    /**
++     * 1.2.72: the automatic merge, asked from EVERY place a part becomes Done. Before, only the normal download path asked; a part
++     * marked Done because its file was already saved (the app was closed or frozen while it came down), saved by another
++     * coroutine, or found again when the app was reopened never did, so the last part could finish and nothing merged.
++     * A group is merged once for the same set of parts; a part redone afterwards makes a new set.
++     */
++    private fun maybeAutoMerge(gid: String?) {
++        if (!options.autoMergeSplits || gid.isNullOrBlank()) return
++        val plan = SplitLogic.plan(splitParts(), gid)
++        if (plan.count < 2 || plan.missing.isNotEmpty() || plan.merged) return
++        val sig = plan.chosen.joinToString(",") { it.id }
++        if (autoMergeTried.put(gid, sig) == sig) return
++        mergeSplitGroup(gid)
++    }
++
++    /** 1.2.72: after the app is opened: a split finished (in the last 3 days) while it was away is merged now. */
++    private fun autoMergeSweep() {
++        val since = System.currentTimeMillis() - 3L * 24 * 3600 * 1000
++        history.mapNotNull { it.groupId }.distinct().forEach { gid ->
++            val plan = SplitLogic.plan(splitParts(), gid)
++            if (plan.chosen.isNotEmpty() && plan.chosen.maxOf { it.createdAt } >= since) maybeAutoMerge(gid)
++        }
++    }
++
+     fun mergeSplitGroup(groupId: String? = mergeableGroupId()) {
+         if (groupId == null && history.any { it.status == "Missing" }) {
+             // 1.2.64: parts put back in place (or moved) are found again before saying what the merge waits for
+@@ -2738,6 +2765,7 @@
+                         updateHistory(localId, name = resultName, uri = already ?: resultUri?.toString(), status = "Done", progress = 1f, eta = "Done")
+                         persistHistoryNow()
+                         status = "Complete — already saved"
++                        maybeAutoMerge(history.find { it.id == localId }?.groupId)        // 1.2.72
+                         return
+                     }
+                     try {
+@@ -2748,6 +2776,7 @@
+                         updateHistory(localId, name = resultName, uri = already ?: resultUri?.toString(), status = "Done", progress = 1f, eta = "Done")
+                         persistHistoryNow()
+                         status = "Complete — already saved"
++                        maybeAutoMerge(history.find { it.id == localId }?.groupId)        // 1.2.72
+                         return
+                     }
+                     existingVideoUri(resultName)?.let { existing ->
+@@ -2756,6 +2785,7 @@
+                         updateHistory(localId, name = resultName, uri = existing.toString(), status = "Done", progress = 1f, eta = "Done")
+                         persistHistoryNow()
+                         status = "Complete — ${history.find { it.id == localId }?.spaceLabel ?: "Phoenix Space"} result saved"
++                        maybeAutoMerge(history.find { it.id == localId }?.groupId)        // 1.2.72
+                         return
+                     }
+                     updateHistory(localId, status = "Downloading", progress = .96f, eta = "Downloading…")
+@@ -2825,9 +2855,7 @@
+                     status = "Complete — ${history.find { it.id == localId }?.spaceLabel ?: "Phoenix Space"} result saved"
+                     val item = history.find { it.id == localId }
+                     // 1.2.63: this part's own group (1.2.62 merged only when it was the first mergeable group in History)
+-                    if (options.autoMergeSplits && item?.groupId != null && SplitLogic.mergeable(splitParts(), item.groupId)) {
+-                        mergeSplitGroup(item.groupId)
+-                    }
++                    maybeAutoMerge(item?.groupId)                          // 1.2.72 (was: only here)
+                     return
+                     } finally {
+                         synchronized(saveLock) { savingJobIds.remove(jobId) }
+@@ -3012,6 +3040,7 @@
+         }.take(MAX_SPACES)
+         resumable.forEach { resumeOne(it) }
+         syncRunning()
++        viewModelScope.launch(guard + Dispatchers.IO) { delay(5_000L); runCatching { autoMergeSweep() } }      // 1.2.72
+     }
+ 
+     // trimStartPct/trimEndPct are what the SERVER should still trim. When the
+@@ -3665,6 +3694,7 @@
+         val remoteId = item.remoteJobId ?: return
+         if (alreadySaved(remoteId) || !item.uri.isNullOrBlank()) {
+             updateHistory(item.id, status = "Done", progress = 1f, eta = "Done")
++            maybeAutoMerge(item.groupId)                                              // 1.2.72
+             return
+         }
+         val url = item.spaceUrl.trim().trimEnd('/')

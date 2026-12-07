@@ -1,0 +1,10 @@
+== clips3: people standing still
+strong     ai=off frames measured 30 | ring: mean error 9.77, off by >16: 15.8 %, >32: 7.5 % | background (alpha under 0.1) >32: 1.62 %
+strong     ai=on  frames measured 30 | ring: mean error 9.77, off by >16: 15.8 %, >32: 7.5 % | background (alpha under 0.1) >32: 1.62 %
+extra      ai=off frames measured 30 | ring: mean error 13.54, off by >16: 22.7 %, >32: 12.2 % | background (alpha under 0.1) >32: 2.75 %
+extra      ai=on  frames measured 30 | ring: mean error 13.55, off by >16: 22.7 %, >32: 12.2 % | background (alpha under 0.1) >32: 2.75 %
+== clips2: people walking
+strong     ai=off frames measured 30 | ring: mean error 8.95, off by >16: 13.9 %, >32: 6.7 % | background (alpha under 0.1) >32: 1.54 %
+strong     ai=on  frames measured 30 | ring: mean error 8.95, off by >16: 13.9 %, >32: 6.7 % | background (alpha under 0.1) >32: 1.83 %
+extra      ai=off frames measured 30 | ring: mean error 12.41, off by >16: 21.3 %, >32: 10.4 % | background (alpha under 0.1) >32: 2.37 %
+extra      ai=on  frames measured 30 | ring: mean error 12.39, off by >16: 21.1 %, >32: 10.4 % | background (alpha under 0.1) >32: 2.73 %

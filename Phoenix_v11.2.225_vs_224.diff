@@ -1,0 +1,305 @@
+diff -ruN v11.2.224_Depth3DExtra/SDOS-225_GhostFree.md v11.2.225_GhostFree/SDOS-225_GhostFree.md
+--- v11.2.224_Depth3DExtra/SDOS-225_GhostFree.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.225_GhostFree/SDOS-225_GhostFree.md	2026-12-07 14:15:25.333127157 +0000
+@@ -0,0 +1,47 @@
++# SDOS-225 — GhostFree: no ghost shapes around the people in Extra strong or with the AI scene depth
++
++**Pack:** v11.2.225, built on v11.2.224. Engine `aequus-1.2.225-ghostfree`. Only `depth3d.py` changes (plus the version
++strings). App: 1.2.72 (which also fixes the automatic merge).
++
++**Asked:** "I see that there is ghost like shadowy creations around the characters, both in strong and extra strong. Please fix
++this, your earlier strong identification was better when we didn't have extra strong."
++
++## What was wrong
++11.2.224 drew the picture in two layers whenever Extra strong or the AI scene depth was on: the background with the people
++taken out and something put in their place, and the people over it, each moved by its own depth. With a large motion between
++the two layers, a strip of background that was never filmed is uncovered beside each person. 224 filled it from earlier frames
++and from a wide blur of what lay around; the result was pale, washed-out patches beside heads and shoulders, and a light fringe
++of the old background colour along the people's soft outline moving with them. "Strong" itself is the single warp of 11.2.223
++and had none of this; it showed ghosts only when the AI switch was on (which also used the two layers).
++
++I tried to repair the layers first (the outline's colours taken from the person's solid part; the hole filled by an inpaint
++instead of a blur; no haze). Against the true scene (`ghost_probe.py`, `make_room.py` with the true background, colours and
++alpha) the pale patches turned into a dark smudge round the head: what was never filmed can only be guessed, and a guess shows.
++So the layers are dropped.
++
++## What changed
++- **Extra strong and the AI scene depth use the single warp of Strong again** (`layered = 0`): a person moves as one piece, the
++  background around them stretches with them, nothing is invented. The two-layer code stays in the file, off.
++- **Extra strong** = twice the sway, the slow vertigo push (the far background grows and shrinks, the people keep their size),
++  and a soft band around the people that is wider in proportion to the strength (`band_ref` 1.5), so the larger motion stretches
++  the background over as much, in proportion, as Strong does.
++- **AI scene depth** is the background's depth in that same warp: nearer things in the background move more than the wall; the
++  people stay one solid piece.
++- **Removed:** the distance haze (it veiled the background) and the extra clarity / colour on the people.
++- **Subtle, Normal and Strong without the AI switch are unchanged** from 223.
++
++## Tests (synthetic room with known depth, and the public sample photo; no user footage)
++- **Strong = 223:** depth look + motion at Strong, 225 against 223, the room clip: 0 of 120 frames differ.
++- **Looks** (`sheet_225_*.jpg`): Strong, Strong + AI, Extra and Extra + AI on the photo clip and on the room with the people
++  standing still, at both ends of the sway: no pale patches, no dark smudge, no outline; Extra shows more motion with the same
++  stretch as Strong. A deliberately hard scene (a near box, a far box, still people) shows the same mild stretch streaks as
++  Strong, no more.
++- **ghost_probe** (`ghost225.txt`): the mean error against a two-layer ideal rises with the motion (Strong 9-10, Extra 12-14 grey
++  levels) since the ideal has no stretch at all; it was used to find the dark smudge, not as the pass mark.
++- **End-to-end Ultra job** (`results_225.txt`).
++
++## Limits
++- With a large motion the background next to a person is stretched: streaks along the outline where the background has edges.
++  That is Strong's look, larger. If Extra is too much, use Strong.
++- The two-layer picture could look right when people walk across a static background (it can use what was seen earlier); it
++  does not now. Most videos have people staying in place, where it could not.
+Binary files v11.2.224_Depth3DExtra/__pycache__/config.cpython-311.pyc and v11.2.225_GhostFree/__pycache__/config.cpython-311.pyc differ
+Binary files v11.2.224_Depth3DExtra/__pycache__/depth3d.cpython-311.pyc and v11.2.225_GhostFree/__pycache__/depth3d.cpython-311.pyc differ
+Binary files v11.2.224_Depth3DExtra/__pycache__/skin_tone.cpython-311.pyc and v11.2.225_GhostFree/__pycache__/skin_tone.cpython-311.pyc differ
+diff -ruN v11.2.224_Depth3DExtra/config.py v11.2.225_GhostFree/config.py
+--- v11.2.224_Depth3DExtra/config.py	2026-12-05 06:36:53.423905416 +0000
++++ v11.2.225_GhostFree/config.py	2026-12-07 14:14:57.870217913 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.224"
+-BUILD = "Depth3DExtra · the 3D strength has an Extra setting: twice the sway with the background drawn as its own layer (what is behind the people put back, no stretching), distance haze, a slow vertigo push; and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.225"
++BUILD = "GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN v11.2.224_Depth3DExtra/depth3d.py v11.2.225_GhostFree/depth3d.py
+--- v11.2.224_Depth3DExtra/depth3d.py	2026-12-05 06:29:59.019135187 +0000
++++ v11.2.225_GhostFree/depth3d.py	2026-12-07 14:01:05.854231220 +0000
+@@ -89,10 +89,20 @@
+     "fill_track": 300,       # background points followed from frame to frame (the camera's own motion, for what was behind)
+     "fill_age": 0.5,         # ... what was behind the people is used for this many seconds after it was last seen (older, it has
+                              # drifted: the camera's motion is followed as one flat piece, a real scene's depth is not)
+-    "haze": 0.14,            # the farthest background goes this far towards the haze tone (depth look, Extra; 0.28 washed it out)
++    "layered": 0,            # v11.2.225: 0 = Extra strong / the AI scene depth use the single warp of Strong (a rigid person, the background
++                             # around them stretching); 1 = the two-layer picture of 11.2.224, which left ghosts (patches of guessed background
++                             # beside the people, a pale outline) wherever it had to invent what was behind them
++    "band_ref": 1.5,         # the soft band around the people (rigid_band) is wider for a strength over this (x strength / band_ref), so the larger
++                             # motion of Extra strong stretches the background over as much, in proportion, as Strong does
++    "haze": 0.0,             # v11.2.225: off (0.28 in 224 washed the background out, 0.14 still left a milky veil beside the people)
+     "haze_tone": (6.0, 0.0, -4.0),   # ... the tone: the background's mean lifted towards light grey, a little cool (B, G, R)
+-    "clarity": 0.15,         # the people's local contrast, added (depth look, Extra)
+-    "pop_sat": 1.06,         # the people's colour, times this (depth look, Extra)
++    "clarity": 0.10,         # the people's local contrast, added (depth look, Extra; v11.2.225: 0.15 - on the people's own colours only)
++    "pop_sat": 1.04,         # the people's colour, times this (depth look, Extra; was 1.06)
++    # v11.2.225 (SDOS-225): no ghosts around the people in the two-layer picture (Extra strong, or the AI scene depth)
++    "fg_core": 0.80,         # the people's solid part: alpha over this. Outside it (the soft outline) the colours are the solid part's, spread out ...
++    "fg_reach": 0.015,       # ... over this much (share of the width): the old background colour in the outline no longer travels with the person
++    "fill_q": 4,             # what is behind the people is made at 1/4 of the frame's size (diffused in from the background around them)
++    "fill_plate": 0,         # 1: use what was seen behind the people in earlier frames (0: not - it left trails of what the segmenter missed)
+     "vertigo": 0.035,        # the far background grows up to this much and back, the people keep their size (Extra) ...
+     "vertigo_period": 8.0,   # ... over this many seconds
+     "ai_short": 252,         # the AI depth's input: its short side (a multiple of 14)
+@@ -259,7 +269,7 @@
+         self.extra = self.k >= float(P["extra_at"])
+         self.ai_asked = bool(ai) and self.mode in MOTION_MODES
+         self.ai = depth_net() if self.ai_asked else None
+-        self.layered = self.mode in MOTION_MODES and (self.extra or self.ai is not None)
++        self.layered = bool(int(P["layered"])) and self.mode in MOTION_MODES and (self.extra or self.ai is not None)
+         self.plate = self.known = self.prev_sg = self.prev_grown = None
+         self.ai_d = self.ai_lo = self.ai_hi = None
+         self.bgd_w = None
+@@ -335,7 +345,7 @@
+         and keeps its shape; the background just around them is what stretches. With rigid = 0: as 11.2.217-221."""
+         if not bool(int(P.get("rigid", 1))):
+             return self._rounded(alpha) * float(P["depth_person"])
+-        band = max(4, int(round(float(P["rigid_band"]) * self.w)))
++        band = max(4, int(round(float(P["rigid_band"]) * self.w * max(1.0, self.k / float(P["band_ref"])))))      # v11.2.225: wider for Extra
+         small = cv2.resize(alpha, (self.w, self.h), interpolation=cv2.INTER_AREA)
+         m = (small > 0.25).astype(np.uint8)
+         grown = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * band + 1, 2 * band + 1)))
+@@ -344,8 +354,8 @@
+         soft = cv2.resize(soft, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+         return np.maximum(soft, np.clip(alpha * 4.0, 0.0, 1.0)) * float(P["depth_person"])
+ 
+-    def _maps(self, alpha, index):
+-        d = self.floor.copy()
++    def _maps(self, alpha, index, bgd=None):
++        d = self.floor.copy() if bgd is None else np.asarray(bgd, np.float32).copy()          # v11.2.225: the AI scene depth, when asked
+         if alpha is not None:
+             pd = self._person_depth(alpha)
+             if bool(int(P.get("rigid", 1))):
+@@ -364,6 +374,10 @@
+         dy = A * float(P["sway_vert"]) * math.sin(ph + math.pi / 2.0) * rel
+         # v11.2.220: the slow push in and out - near things grow more than far ones
+         sc = 1.0 + float(P["push"]) * self.k * math.sin(ph / 2.0) * rel
++        if self.extra:
++            # v11.2.224: the slow vertigo - the far background grows and shrinks, the people (depth 1) keep their size
++            vt = 0.5 - 0.5 * math.cos(2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["vertigo_period"]))
++            sc = sc * (1.0 + float(P["vertigo"]) * vt * np.clip(1.0 - d / float(P["depth_person"]), 0.0, 1.0))
+         z = 1.0 + (float(P["zoom"]) - 1.0) * self.k
+         cx, cy = (self.W - 1) / 2.0, (self.H - 1) / 2.0
+         mx = (cx + (self.xx - cx) / (z * sc) - dx).astype(np.float32)
+@@ -463,38 +477,50 @@
+         self.prev_sg, self.prev_grown = sg, grown
+ 
+     def _bg_layer(self, frame, grown):
+-        """The frame with the people (grown) taken out and what is behind them put back: the plate where it was seen, else a
+-        fill from the background around them."""
+-        hole = cv2.GaussianBlur(grown.astype(np.float32), (0, 0), max(1.0, 0.004 * self.w))
+-        hole = np.clip(cv2.resize(hole, (self.W, self.H), interpolation=cv2.INTER_LINEAR) * 1.5, 0.0, 1.0)
+-        if float(hole.max()) <= 0.0:
++        """v11.2.225: the frame with the people (grown) taken out and the background diffused in from around them (an inpaint at
++        1/4 of the frame's size: the background's own colours and edges run on into the hole - no washed-out blur patch). Only
++        the strip along the people's outline is ever seen (the people move less than their own width against the background);
++        the rest of the hole stays behind them. With fill_plate = 1 what was seen behind them in earlier frames is used where known."""
++        q = max(1, int(P["fill_q"]))
++        qs = (max(16, self.W // q), max(16, self.H // q))
++        hole = cv2.resize(grown, qs, interpolation=cv2.INTER_NEAREST)
++        hole = cv2.dilate(hole, np.ones((3, 3), np.uint8))
++        if not hole.any():
+             return frame
+-        known = self.known.astype(bool)
+-        q = (max(8, self.W // 4), max(8, self.H // 4))
+-        base = np.where(known[:, :, None], self.plate, frame)
+-        valid = ((hole < 0.5) | known).astype(np.float32)
+-        bq = cv2.resize(base, q, interpolation=cv2.INTER_AREA).astype(np.float32)
+-        vq = cv2.resize(valid, q, interpolation=cv2.INTER_AREA)
+-        vq = (vq > 0.5).astype(np.float32)
+-        fill = np.zeros_like(bq)
+-        done = np.zeros(vq.shape, bool)
+-        for k in (0.01, 0.03, 0.08):
+-            sg = max(1.0, k * q[0])
+-            num = cv2.GaussianBlur(bq * vq[:, :, None], (0, 0), sg)
+-            den = cv2.GaussianBlur(vq, (0, 0), sg)
+-            ok = (den > 0.15) & ~done
+-            fill[ok] = num[ok] / den[ok][:, None]
+-            done |= ok
+-        if not done.all():
+-            fill[~done] = bq[vq > 0].mean(axis=0) if vq.any() else bq.reshape(-1, 3).mean(axis=0)
+-        fill = cv2.resize(fill, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+-        behind = np.where(known[:, :, None], self.plate.astype(np.float32), fill)
+-        hp = hole > 0.5
+-        self.stats["hole_px"] += int(hp.sum())
+-        self.stats["hole_seen_px"] += int((hp & known).sum())
+-        h3 = hole[:, :, None]
++        small = cv2.resize(frame, qs, interpolation=cv2.INTER_AREA)
++        ip = cv2.inpaint(small, hole, 3, cv2.INPAINT_TELEA)
++        ip = cv2.resize(ip, (self.W, self.H), interpolation=cv2.INTER_LINEAR).astype(np.float32)
++        m = cv2.resize(hole, (self.W, self.H), interpolation=cv2.INTER_NEAREST).astype(np.float32)
++        m = np.clip(cv2.GaussianBlur(m, (0, 0), max(1.0, 0.004 * self.W)) * 1.4, 0.0, 1.0)
++        behind = ip
++        if int(P["fill_plate"]) and self.known is not None:
++            kn = self.known.astype(bool)[:, :, None]
++            behind = np.where(kn, self.plate.astype(np.float32), ip)
++        h3 = m[:, :, None]
++        self.stats["hole_px"] += int((m > 0.5).sum())
+         return np.clip(frame.astype(np.float32) * (1.0 - h3) + behind * h3 + 0.5, 0, 255).astype(np.uint8)
+ 
++    def _fg_estimate(self, frame, alpha):
++        """v11.2.225: the people's colours with the old background taken out of their soft outline. The outline's pixels
++        (alpha between 0 and fg_core) hold a mix of the person and the background they were in front of; drawn over a
++        background that moves differently, that old background travels with the person as a pale or dark ghost outline.
++        Here the outline takes the colours of the person's solid part, spread outwards. float32 BGR."""
++        qs = (max(16, self.W // 2), max(16, self.H // 2))
++        fs = cv2.resize(frame, qs, interpolation=cv2.INTER_AREA).astype(np.float32)
++        a = cv2.resize(alpha, qs, interpolation=cv2.INTER_AREA)
++        c = float(P["fg_core"])
++        core = (a > c).astype(np.float32)
++        f32 = frame.astype(np.float32)
++        if float(core.sum()) < 30.0:
++            return f32
++        sg = max(1.0, float(P["fg_reach"]) * qs[0])
++        num = cv2.GaussianBlur(fs * core[:, :, None], (0, 0), sg)
++        den = cv2.GaussianBlur(core, (0, 0), sg)[:, :, None]
++        est = np.where(den > 0.02, num / np.maximum(den, 1e-3), fs)
++        est = cv2.resize(est, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
++        t = np.clip((alpha - 0.5) / max(1e-3, c - 0.5), 0.0, 1.0)[:, :, None]
++        return est * (1.0 - t) + f32 * t
++
+     def _maps_d(self, d, index):
+         """v11.2.224: the sway / push maps for a depth d (an H x W field or one number), as _maps, plus (Extra) the slow
+         vertigo: the far background grows and shrinks, the people (depth 1) keep their size."""
+@@ -518,7 +544,8 @@
+         moved as one piece by theirs. Returns (frame, the people's moved alpha)."""
+         self._index = index
+         grown = self._grown_small(alpha)
+-        self._plate_update(frame, grown, jump)
++        if int(P["fill_plate"]):
++            self._plate_update(frame, grown, jump)
+         bgl = self._bg_layer(frame, grown)
+         bgd = self._ai_bg_depth(frame, alpha, jump) if self.ai is not None else None
+         if bgd is None:
+@@ -526,8 +553,15 @@
+         mxb, myb = self._maps_d(bgd, index)
+         dp = float(P["depth_person"]) * w + float(P["depth_focus"]) * (1.0 - w)    # (fading: the people come to the screen's plane)
+         mxp, myp = self._maps_d(dp, index)
++        fg = self._fg_estimate(frame, alpha)
++        if self.extra and self.mode == "look_depth":
++            # the people a little clearer and more colourful (on their own colours: no halo into the background)
++            det = fg - cv2.GaussianBlur(fg, (0, 0), max(1.0, 0.006 * self.W))
++            fg = fg + float(P["clarity"]) * det
++            m = fg.mean(axis=2, keepdims=True)
++            fg = np.clip(m + (fg - m) * float(P["pop_sat"]), 0.0, 255.0)
+         bw = cv2.remap(bgl, mxb, myb, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+-        pw = cv2.remap(frame, mxp, myp, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
++        pw = cv2.remap(fg.astype(np.float32), mxp, myp, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+         aw = cv2.remap(alpha, mxp, myp, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+         self.bgd_w = cv2.remap(bgd, mxb, myb, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+         a3 = aw[:, :, None]
+@@ -558,7 +592,7 @@
+         dim = 1.0 - (1.0 - float(P["look_dim"])) * kk
+         shade = dim * (1.0 - min(0.45, float(P["look_shadow"]) * kk) * sh)
+         bg = bg * shade[:, :, None]
+-        if self.extra:
++        if self.extra and float(P["haze"]) > 0.0:
+             # v11.2.224: distance haze - the farther the background, the more it goes towards a light, slightly cool tone
+             dmax = float(P["ai_bg_max"]) if self.ai is not None else float(P["depth_floor"])
+             d = self.bgd_w if self.bgd_w is not None and self.bgd_w.shape == a.shape else self.floor
+@@ -567,12 +601,8 @@
+             mean = f.reshape(-1, 3)[wbg].mean(axis=0) if wbg.any() else f.reshape(-1, 3).mean(axis=0)
+             tone = np.clip(0.6 * mean + 0.4 * 200.0 + np.float32(P["haze_tone"]), 0, 255).astype(np.float32)
+             t = (float(P["haze"]) * far)[:, :, None]
+-            bg = bg * (1.0 - t) + tone * t
+-            # ... and the people a little clearer and more colourful
+-            det = f - cv2.GaussianBlur(f, (0, 0), max(1.0, 0.006 * W))
+-            fp = f + float(P["clarity"]) * det
+-            m = fp.mean(axis=2, keepdims=True)
+-            f = m + (fp - m) * float(P["pop_sat"])
++            if float(P["haze"]) > 0.0:
++                bg = bg * (1.0 - t) + tone * t
+         out = f * a[:, :, None] + bg * (1.0 - a[:, :, None])
+         return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+ 
+@@ -600,7 +630,8 @@
+         if self.layered:
+             out, alpha = self._layered(frame, alpha, w, index, jump)          # v11.2.224: Extra strong / AI scene depth
+         elif self.mode in ("depth", "popout_depth", "look_depth"):
+-            mx, my = self._maps(alpha * w if w > 0.0 else None, index)
++            bgd = self._ai_bg_depth(frame, alpha, jump) if self.ai is not None else None       # v11.2.225: the AI scene depth in the single warp
++            mx, my = self._maps(alpha * w if w > 0.0 else None, index, bgd)
+             out = cv2.remap(frame, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+             alpha = cv2.remap(alpha, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+         if self.mode in ("look", "look_depth") and w > 0.0:
+@@ -617,10 +648,13 @@
+         s = self.stats
+         extra = ""
+         if self.layered:
+-            extra = "; two layers (what is behind the people: seen in other frames for %.0f %% of it, filled for the rest; camera not followed on %d frames)" % (
+-                100.0 * s["hole_seen_px"] / max(1, s["hole_px"]), s["track_fail"])
++            extra = ("; two layers (what is behind the people diffused in from around them%s)" % (
++                ", and seen in other frames for %.0f %% of it; camera not followed on %d frames" % (
++                    100.0 * s["hole_seen_px"] / max(1, s["hole_px"]), s["track_fail"]) if int(P["fill_plate"]) else ""))
+         if self.extra:
+-            extra += "; EXTRA strong (haze, vertigo)"
++            extra += "; EXTRA strong (vertigo%s)" % (", haze" if float(P["haze"]) > 0.0 else "")
++        if self.layered:
++            pass
+         if self.ai_asked:
+             extra += ("; AI scene depth on %d frames, %.0f ms per frame" % (s["ai_frames"], s["ai_ms"] / max(1, s["ai_frames"]))
+                       if self.ai is not None else "; AI scene depth UNAVAILABLE (%s)" % (_DN["error"] or "?"))
+diff -ruN v11.2.224_Depth3DExtra/swap_engine.py v11.2.225_GhostFree/swap_engine.py
+--- v11.2.224_Depth3DExtra/swap_engine.py	2026-12-05 06:36:53.423076711 +0000
++++ v11.2.225_GhostFree/swap_engine.py	2026-12-07 14:14:57.869467738 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.224-depth3dextra"
++ENGINE_VERSION = "aequus-1.2.225-ghostfree"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
