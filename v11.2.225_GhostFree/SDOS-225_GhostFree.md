@@ -38,7 +38,7 @@ So the layers are dropped.
   Strong, no more.
 - **ghost_probe** (`ghost225.txt`): the mean error against a two-layer ideal rises with the motion (Strong 9-10, Extra 12-14 grey
   levels) since the ideal has no stretch at all; it was used to find the dark smudge, not as the pass mark.
-- **End-to-end Ultra job** (`results_225.txt`).
+- **End-to-end Ultra job** (`results_225.txt`): Extra strong + AI depth applied on 60 of 60 frames, 0.67 s a frame for the 3D pass (about 0.3 s of it the AI depth) after a 197 s swap; the job's message reads "3D: depth look + motion (extra strong) (AI depth)". Cost: Extra with the AI switch is about 0.67 s a frame, 224's two layers were 0.9 s.
 
 ## Limits
 - With a large motion the background next to a person is stretched: streaks along the outline where the background has edges.

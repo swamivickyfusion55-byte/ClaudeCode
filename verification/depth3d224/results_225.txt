@@ -1,0 +1,7 @@
+v11.2.225 GhostFree - end-to-end Ultra job (bench_pipeline.py, scene_pan, 1 face, 2 s / 60 frames, fx3d=look_depth fx3ds=extra fx3dai=on)
+swap done in 197.2 s, faces painted on 60/60 frames
+"3D: AI scene depth ready: Depth Anything V2 Small (99 MB) 0.3s"
+"3D (look_depth, strength x2.00 ...): 60 frames, people found on 60; 665 ms per frame; EXTRA strong (vertigo); AI scene depth on 60 frames, 315 ms per frame (40.8 s)"
+job message: "3D: depth look + motion (extra strong) (AI depth)"
+Strong without the AI switch, 225 vs 223 (room clip, run_pass.py look_depth strong light): 120 frames; frames differing 0.
+The swap code is not touched by 225 (the diff against 224 is depth3d.py, config.py and swap_engine.py's version string only), so 3D off is as in 224/223.
