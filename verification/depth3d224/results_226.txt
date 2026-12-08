@@ -1,0 +1,6 @@
+v11.2.226 CameraOrbit - end-to-end Ultra job (bench_pipeline.py, scene_pan, 1 face, 2 s / 60 frames, fx3d=look_depth fx3ds=extra fx3dai=on fx3dm=orbit)
+swap done in 157.6 s, faces painted on 60/60 frames
+"3D (look_depth, strength x2.00 ...): 60 frames, people found on 60; 526 ms per frame; EXTRA strong (no vertigo in the orbit); CAMERA ORBIT (the people stay put, the background slides); AI scene depth on 60 frames, 245 ms per frame (32.2 s)"
+job message: "3D: depth look + motion (extra strong) (AI depth) (camera orbit)"
+Sway (the default) 226 vs 225, depth look + motion, room clip: Normal, Strong, Extra, Strong + AI depth - 0 of 120 frames differ in each.
+Displacement (disp_probe.py, still-camera room): sway people -14.5..+8.0 px sideways / background about -2..+3; orbit Normal people -2.9 constant / background -13.3..+14.0; orbit Extra people -5.5 constant / background -26.5..+27.9.
