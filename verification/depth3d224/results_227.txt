@@ -1,0 +1,18 @@
+v11.2.227 StraightPan - the camera orbit moves the whole background like a camera moving sideways
+
+What was wrong (226 orbit): (1) the background still had the floor's depth gradient (0 at the top, 0.35 at the bottom), so with the still plane at
+the people's depth the top slid more than the bottom: vertical lines leaned (8-11 px over 520 rows at Strong/Extra); (2) the people's depth field was
+max(blurred mask, alpha x 4): the segmenter's faint answers over the background (alpha ~0.08, x4) made bumps of "person depth" that stood still while the
+picture around them slid: waves; (3) the soft band round the people was wider than needed (2.0x made lines beside the people bend 19-28 px).
+
+Fix (orbit only): one flat far background plane (orbit_bg 0), the people's field from alpha over 0.45 only (orbit_cut), the soft band x0.6, the sideways move x0.85
+(orbit_amp), and with the AI scene depth a quarter of its variation (orbit_ai 0.25).
+
+line_probe.py (white vertical lines drawn into the still-camera test room at x = 100, 340, 1060, 1230; move beyond the zoom / tilt top-to-bottom / waviness, px):
+  plain room, no people, Strong, 226: tilt +8.2 / -8.3 at every line      ->  227: -0.0 / 0.0 (straight, same move at every line)
+  plain room, no people, Extra,  226: tilt +11 / -11                       ->  227: 0.0
+  room with people, Strong, 227: lines far from the people tilt 0.0, waviness 0.0; beside them (340, 1060) tilt -1.2 .. 0, waviness <= 0.5
+  room with people, Extra,  227: far lines 0.0; beside the people tilt 4.1 / -7.8, waviness 3.3 / 2.8
+  orbit + AI depth, Strong, 227: tilt <= 7 px, waviness <= 2.3 (x 340, near the blue box); 0..1.5 elsewhere
+  (x = 1230 at frame 90 reads wrong in every row: the line has left the frame at that shift)
+Sway (the default) 227 vs 226, depth look + motion, room clip: Normal, Strong, Extra, Strong + AI depth - 0 of 120 frames differ in each.

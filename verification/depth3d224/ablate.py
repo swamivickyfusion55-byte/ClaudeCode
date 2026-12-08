@@ -6,11 +6,13 @@ rest = sys.argv[6:]; AI = "ai" in rest
 sys.path.insert(0, PACK)
 import logging; logging.disable(logging.CRITICAL)
 import depth3d as D
+MOTION = "sway"
 for a in rest:
+    if a.startswith("motion="): MOTION = a.split("=", 1)[1]; continue
     if "=" in a:
         k, v = a.split("=", 1); D.P[k] = type(D.P[k])(float(v)) if not isinstance(D.P[k], tuple) else D.P[k]
 cap = cv2.VideoCapture(CLIP); W, H = int(cap.get(3)), int(cap.get(4))
-e = D.Effect3D("look_depth", W, H, 30, STR, "light", ai=AI)
+e = D.Effect3D("look_depth", W, H, 30, STR, "light", ai=AI, **({"motion": MOTION} if MOTION != "sway" else {}))
 i = 0
 while True:
     ok, f = cap.read()

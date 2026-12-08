@@ -1,0 +1,125 @@
+diff -ruN v11.2.226_CameraOrbit/SDOS-227_StraightPan.md v11.2.227_StraightPan/SDOS-227_StraightPan.md
+--- v11.2.226_CameraOrbit/SDOS-227_StraightPan.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.227_StraightPan/SDOS-227_StraightPan.md	2026-12-08 09:21:17.710914367 +0000
+@@ -0,0 +1,38 @@
++# SDOS-227 — StraightPan: the camera orbit pans the whole background, straight
++
++**Pack:** v11.2.227, built on v11.2.226. Engine `aequus-1.2.227-straightpan`. Only `depth3d.py` changes (the orbit's paths) plus the
++version strings. App: 1.2.73 is unchanged and stays (the setting is the same).
++
++**Asked:** "In strong and Ultra Strong. In the camera movement version, background doesn't move like when a camera moves
++horizontally, it even gets disfigured/wavy. Pls fix that."
++
++## What was wrong (the 226 camera orbit)
++1. **A floor gradient in the background.** The background's depth still ran from 0 at the top to 0.35 at the bottom (the sway's
++   guess that the lower part is a floor, nearer). With the still plane at the people's depth the top slid more than the bottom, so
++   straight vertical edges (a door frame, a wall corner) leaned 8-11 px over a screen height. A camera moving sideways shifts a flat
++   backdrop by the same amount everywhere.
++2. **Bumps of "person depth" over the background.** The people's depth field was the larger of the blurred mask and `alpha x 4`. The
++   segmenter answers faintly over the background (alpha about 0.08 measured; furniture, clothes, shadows more); x4 turned those into
++   patches that stand still (the people's depth) while the picture around them slides. That is the wavy look.
++3. **A soft band that was too wide.** My first repair (a wider band) made lines beside the people bend 19-28 px; narrower is better.
++
++## What changed (orbit only; Sway is untouched)
++- The background is **one flat, far plane** (`orbit_bg` 0): every point moves the same sideways.
++- Only **alpha over 0.45** counts as a person (`orbit_cut`), with the same grown mask; the faint answers do nothing.
++- The soft band round the people is **0.6x** the sway's (`orbit_band`): the background is held still only at the people's outline.
++- The sideways move is **0.85x** (`orbit_amp`), so the difference of depth between people and background stays as in the sway.
++- With the **AI scene depth**, a quarter of its variation round its median is kept (`orbit_ai` 0.25): objects still differ a little in
++  how far they slide, a flat wall no longer leans.
++
++## Tests (synthetic still-camera room; white vertical lines drawn in at x = 100, 340, 1060, 1230; `line_probe.py`)
++- Plain room, no people: the 226 orbit leaned the lines +8.2 / -8.3 px (Strong) and +11 / -11 px (Extra) top to bottom; 227: 0.0.
++- Room with people: far from the people tilt 0.0 and waviness 0.0; beside them (50 px away) tilt at most 4-8 px, waviness under 3.5 px,
++  while the lines themselves move 25-40 px.
++- With the AI depth (Strong): tilt at most 7 px, waviness at most 2.3 px.
++- **Sway is unchanged:** 227 against 226, depth look + motion, Normal / Strong / Extra / Strong + AI: 0 of 120 frames differ in each.
++- End-to-end Ultra job (`results_227.txt`).
++
++## Limits
++- Next to the people the background is held still over a thin strip and is stretched there (as in Strong): a thin smear along the outline.
++- A real camera also shows what lies behind the people as it moves; a flat video cannot.
++- The orbit's background moves as one flat plane; objects at different depths in the background move together unless the AI depth is on.
+Binary files v11.2.226_CameraOrbit/__pycache__/config.cpython-311.pyc and v11.2.227_StraightPan/__pycache__/config.cpython-311.pyc differ
+Binary files v11.2.226_CameraOrbit/__pycache__/depth3d.cpython-311.pyc and v11.2.227_StraightPan/__pycache__/depth3d.cpython-311.pyc differ
+Binary files v11.2.226_CameraOrbit/__pycache__/skin_tone.cpython-311.pyc and v11.2.227_StraightPan/__pycache__/skin_tone.cpython-311.pyc differ
+diff -ruN v11.2.226_CameraOrbit/config.py v11.2.227_StraightPan/config.py
+--- v11.2.226_CameraOrbit/config.py	2026-12-08 00:31:47.446690865 +0000
++++ v11.2.227_StraightPan/config.py	2026-12-08 09:07:54.160439146 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.226"
+-BUILD = "CameraOrbit · a 3D motion choice: sway (as before) or camera orbit - the people stay where they are and only the background slides behind them, sideways, like a camera moving round a subject · GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.227"
++BUILD = "StraightPan · the camera orbit moves the whole background by the same amount, like a camera moving sideways: straight vertical edges stay straight (no leaning from a floor gradient, no waves from the people detector's faint answers over the background), a wider soft band round the people, a steadier AI depth · CameraOrbit · a 3D motion choice: sway (as before) or camera orbit - the people stay where they are and only the background slides behind them, sideways, like a camera moving round a subject · GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN v11.2.226_CameraOrbit/depth3d.py v11.2.227_StraightPan/depth3d.py
+--- v11.2.226_CameraOrbit/depth3d.py	2026-12-08 00:32:04.849372973 +0000
++++ v11.2.227_StraightPan/depth3d.py	2026-12-08 09:19:15.426997796 +0000
+@@ -100,6 +100,15 @@
+                              # beside the people, a pale outline) wherever it had to invent what was behind them
+     "band_ref": 1.5,         # the soft band around the people (rigid_band) is wider for a strength over this (x strength / band_ref), so the larger
+                              # motion of Extra strong stretches the background over as much, in proportion, as Strong does
++    # v11.2.227 (SDOS-227): the camera orbit moves the background like a camera moving sideways: all of it by the same amount
++    "orbit_bg": 0.0,         # the background's depth in the orbit: one flat plane, far (no floor gradient: that made the top slide more than the bottom,
++                             # so straight vertical edges leant)
++    "orbit_ai": 0.25,        # with the AI scene depth: this share of its variation round its median is kept (all of it was wavy on a wall; half still leant lines 14 px)
++    "orbit_band": 0.6,       # the soft band round the people, times this in the orbit: narrower than the sway's - the background is held still only at the
++                             # people's own outline (2.0 made lines beside the people bend 20-30 px; 0.6 keeps them straight)
++    "orbit_amp": 0.85,       # the orbit's sideways move, times this (the people are still, so the background's move alone makes the same difference of depth)
++    "orbit_cut": 0.45,       # in the orbit only alpha over this counts as a person (the segmenter's faint answers over the background, x4, made bumps of
++                             # "person depth" that stood still while the picture around slid: waves)
+     "haze": 0.0,             # v11.2.225: off (0.28 in 224 washed the background out, 0.14 still left a milky veil beside the people)
+     "haze_tone": (6.0, 0.0, -4.0),   # ... the tone: the background's mean lifted towards light grey, a little cool (B, G, R)
+     "clarity": 0.10,         # the people's local contrast, added (depth look, Extra; v11.2.225: 0.15 - on the people's own colours only)
+@@ -366,17 +375,22 @@
+         and keeps its shape; the background just around them is what stretches. With rigid = 0: as 11.2.217-221."""
+         if not bool(int(P.get("rigid", 1))):
+             return self._rounded(alpha) * float(P["depth_person"])
+-        band = max(4, int(round(float(P["rigid_band"]) * self.w * max(1.0, self.k / float(P["band_ref"])))))      # v11.2.225: wider for Extra
++        band = max(4, int(round(float(P["rigid_band"]) * self.w * max(1.0, self.k / float(P["band_ref"])) * (float(P["orbit_band"]) if self.orbit else 1.0))))      # v11.2.225: wider for Extra
+         small = cv2.resize(alpha, (self.w, self.h), interpolation=cv2.INTER_AREA)
+-        m = (small > 0.25).astype(np.uint8)
++        m = (small > (float(P["orbit_cut"]) if self.orbit else 0.25)).astype(np.uint8)
+         grown = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * band + 1, 2 * band + 1)))
+         soft = cv2.GaussianBlur(grown.astype(np.float32), (0, 0), band / 2.5)
+         soft = np.maximum(soft, cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (band + 1, band + 1))).astype(np.float32))
+         soft = cv2.resize(soft, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
+-        return np.maximum(soft, np.clip(alpha * 4.0, 0.0, 1.0)) * float(P["depth_person"])
++        core = np.clip((alpha - float(P["orbit_cut"])) * 4.0, 0.0, 1.0) if self.orbit else np.clip(alpha * 4.0, 0.0, 1.0)
++        return np.maximum(soft, core) * float(P["depth_person"])
+ 
+     def _maps(self, alpha, index, bgd=None):
+         d = self.floor.copy() if bgd is None else np.asarray(bgd, np.float32).copy()          # v11.2.225: the AI scene depth, when asked
++        if self.orbit:                                                  # v11.2.227: one flat plane, far; the AI depth only as far as it is steady
++            base = float(P["orbit_bg"])
++            d = (np.full(d.shape, base, np.float32) if bgd is None else
++                 np.clip(base + float(P["orbit_ai"]) * (d - float(np.median(d))), -0.3, 0.6).astype(np.float32))
+         if alpha is not None:
+             pd = self._person_depth(alpha)
+             if bool(int(P.get("rigid", 1))):
+@@ -389,7 +403,7 @@
+             k = max(3, int(round(P["depth_blur"] * self.W)) | 1)
+             d = cv2.GaussianBlur(d, (0, 0), k / 2.0)
+         ph = 2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["sway_period"])
+-        A = float(P["sway_amp"]) * self.W * self.k
++        A = float(P["sway_amp"]) * self.W * self.k * (float(P["orbit_amp"]) if self.orbit else 1.0)
+         # the still plane: the screen's (sway) - or, in the camera orbit, the people's, blended in as people are present (fx_w), so an
+         # empty scene sways as it always did and people fading in or out do not make it jump
+         fo = self.focus if not self.orbit else float(P["depth_focus"]) + (self.focus - float(P["depth_focus"])) * float(self.fx_w)
+diff -ruN v11.2.226_CameraOrbit/swap_engine.py v11.2.227_StraightPan/swap_engine.py
+--- v11.2.226_CameraOrbit/swap_engine.py	2026-12-08 00:31:47.446142952 +0000
++++ v11.2.227_StraightPan/swap_engine.py	2026-12-08 09:07:54.163017290 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.226-cameraorbit"
++ENGINE_VERSION = "aequus-1.2.227-straightpan"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
