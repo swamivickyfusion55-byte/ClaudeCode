@@ -6,10 +6,14 @@ PACK, CLIP, STR, FRS = sys.argv[1:5]; FRS = [int(x) for x in FRS.split(",")]
 sys.path.insert(0, PACK)
 import logging; logging.disable(logging.CRITICAL)
 import depth3d as D
+MOTION = "sway"
 for a in sys.argv[5:]:
-    k, v = a.split("=", 1); D.P[k] = type(D.P[k])(float(v))
+    k, v = a.split("=", 1)
+    if k == "motion": MOTION = v
+    else: D.P[k] = type(D.P[k])(float(v))
 cap = cv2.VideoCapture(CLIP); W, H = int(cap.get(3)), int(cap.get(4))
-e = D.Effect3D("depth", W, H, 30, STR, "none", ai=False)
+kw = {"motion": MOTION} if MOTION != "sway" else {}
+e = D.Effect3D("depth", W, H, 30, STR, "none", ai=False, **kw)
 rec = []
 _orig = e._maps
 e._maps = lambda a, idx, bgd=None: rec.append(_orig(a, idx, bgd)) or rec[-1]

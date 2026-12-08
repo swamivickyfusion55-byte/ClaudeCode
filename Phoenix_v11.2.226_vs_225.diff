@@ -1,0 +1,266 @@
+diff -ruN v11.2.225_GhostFree/SDOS-226_CameraOrbit.md v11.2.226_CameraOrbit/SDOS-226_CameraOrbit.md
+--- v11.2.225_GhostFree/SDOS-226_CameraOrbit.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.226_CameraOrbit/SDOS-226_CameraOrbit.md	2026-12-08 00:37:19.119760565 +0000
+@@ -0,0 +1,37 @@
++# SDOS-226 — CameraOrbit: a "3D motion" choice, sway or camera orbit
++
++**Pack:** v11.2.226, built on v11.2.225. Engine `aequus-1.2.226-cameraorbit`. `depth3d.py` (the motion), small hooks in
++`core_pipeline.py` and `phoenix_api_adapter.py` (the new setting `effect_3d_motion`). The swap is unchanged. App: 1.2.73.
++
++**Asked:** "Instead of background and objects shaking, would it be possible to make an effect of camera angle moving slightly left
++to right and back. Will it give better and natural effect of 3D", then, after a side-by-side test video, "Both look similar to
++me pls go ahead".
++
++## What it does
++- **Sway** (`effect_3d_motion: sway`, the default and what every earlier version does): the screen's plane is in the middle of the
++  scene, so the people swing one way and the background the other, with a slow push in and out and a little up and down.
++- **Camera orbit** (`orbit`, with the motion effects only: depth motion, pop-out + depth motion, depth look + motion): the
++  still plane is the people's own, as for a camera moving round a subject it stays pointed at: the people stay where they are and
++  only the background slides behind them, sideways only. No up-down, no push, no vertigo (Extra strong's slow push). The depth
++  difference between the people and the background is the same as in the sway. As people fade in or out, the still plane
++  moves between the screen's and the people's, so an empty scene sways as it always did and nothing jumps.
++- Everything else (strength, the AI scene depth, the background blur, the rigid people and the soft band round them) as in 225.
++
++## Tests (synthetic room, still camera; no user footage)
++- **Sway is unchanged:** 226 against 225, depth look + motion on the room clip at Normal, Strong, Extra and Strong with the AI
++  depth: 0 of 120 frames differ in each.
++- **The orbit moves what it should** (`disp_probe.py`, read from the effect's own displacement maps, still-camera room):
++  | | people (px, over the 4 phases of the move) | background (px) |
++  |---|---|---|
++  | Sway, Normal | -14.5 .. +8.0 sideways, 0.7 .. -6.6 up-down | about -2 .. +3 on the top wall |
++  | Orbit, Normal | -2.9 constant (the zoom's offset) | -13.3 .. +14.0 |
++  | Orbit, Extra strong | -5.5 constant | -26.5 .. +27.9 |
++  The people do not move between frames in the orbit; the zoom margin (3.5 % per strength step) covers the background's swing.
++- **Side by side** (`sway_vs_orbit_room_still_camera.mp4`): to the user's eye the two looked similar on the test room; the
++  orbit differs in which things move, not in how much depth there is.
++- **End-to-end Ultra job** (`results_226.txt`).
++
++## Limits
++- With people filling the frame (a close-up, a group shot) there is little background to slide behind them; the orbit then looks
++  like a very small sway of the background. All people share one depth (a person standing behind another does not move apart).
++- A real orbit also turns the viewpoint a little; a flat picture can only slide the background.
+Binary files v11.2.225_GhostFree/__pycache__/config.cpython-311.pyc and v11.2.226_CameraOrbit/__pycache__/config.cpython-311.pyc differ
+Binary files v11.2.225_GhostFree/__pycache__/depth3d.cpython-311.pyc and v11.2.226_CameraOrbit/__pycache__/depth3d.cpython-311.pyc differ
+Binary files v11.2.225_GhostFree/__pycache__/skin_tone.cpython-311.pyc and v11.2.226_CameraOrbit/__pycache__/skin_tone.cpython-311.pyc differ
+diff -ruN v11.2.225_GhostFree/config.py v11.2.226_CameraOrbit/config.py
+--- v11.2.225_GhostFree/config.py	2026-12-07 14:14:57.870217913 +0000
++++ v11.2.226_CameraOrbit/config.py	2026-12-08 00:31:47.446690865 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.225"
+-BUILD = "GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.226"
++BUILD = "CameraOrbit · a 3D motion choice: sway (as before) or camera orbit - the people stay where they are and only the background slides behind them, sideways, like a camera moving round a subject · GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN v11.2.225_GhostFree/core_pipeline.py v11.2.226_CameraOrbit/core_pipeline.py
+--- v11.2.225_GhostFree/core_pipeline.py	2026-12-07 13:34:26.896981021 +0000
++++ v11.2.226_CameraOrbit/core_pipeline.py	2026-12-08 00:31:47.443021264 +0000
+@@ -9212,14 +9212,15 @@
+                     _r3 = _D3.apply_file(res, _out3, _fx3d, cancel=_cxl, progress=_p3,
+                                          strength=cfg.get("effect_3d_strength") or "normal",      # v11.2.220
+                                          blur=cfg.get("effect_3d_blur") or "light",               # v11.2.221
+-                                         ai=cfg.get("effect_3d_ai") or False)                     # v11.2.224
++                                         ai=cfg.get("effect_3d_ai") or False,                     # v11.2.224
++                                         motion=cfg.get("effect_3d_motion") or "sway")            # v11.2.226
+                     os.replace(_out3, res)
+                     logging.info("%s (%.1f s)", _r3["summary"], float(_r3["seconds"]))
+                     _fx3d_note = " · 3D: " + {"popout": "pop-out", "depth": "depth motion",
+                                               "popout_depth": "pop-out + depth motion", "look": "depth look",
+                                               "look_depth": "depth look + motion"}.get(_fx3d, _fx3d)
+                     # v11.2.224 (SDOS-224): Extra strong / AI scene depth, and whether the AI depth could be used
+-                    _fx3d_note += (" (extra strong)" if _r3.get("extra") else "") + (" (AI depth)" if _r3.get("ai") else "")
++                    _fx3d_note += (" (extra strong)" if _r3.get("extra") else "") + (" (AI depth)" if _r3.get("ai") else "") + (" (camera orbit)" if _r3.get("orbit") else "")
+                     if _r3.get("ai_asked") and not _r3.get("ai"):
+                         _fx3d_note += " · ⚠ AI depth not available (%s) - made without it" % str(_r3.get("ai_error") or "?")[:60]
+         except Exception as _e3:
+@@ -9792,7 +9793,7 @@
+     return "cpu" if ("cpu only" in s or s.strip() == "cpu") else "gpu"
+ 
+ 
+-def submit_video(s1, s2, s3, s4, vid, secs, fps, res, quality, enhancer, swap_n, det_n, det_int, password, refs, trim_start, trim_end, face_mode, enhance_scope, device_mode, face_enhance=False, request: gr.Request = None, smooth_motion: str = "Fast (blend)", patches=None, skin_tone=None, person_gender=None, effect_3d=None, effect_3d_strength=None, effect_3d_blur=None, effect_3d_ai=None):
++def submit_video(s1, s2, s3, s4, vid, secs, fps, res, quality, enhancer, swap_n, det_n, det_int, password, refs, trim_start, trim_end, face_mode, enhance_scope, device_mode, face_enhance=False, request: gr.Request = None, smooth_motion: str = "Fast (blend)", patches=None, skin_tone=None, person_gender=None, effect_3d=None, effect_3d_strength=None, effect_3d_blur=None, effect_3d_ai=None, effect_3d_motion=None):
+     if vid is None:
+         return "❌ Upload a target video", _hist_html(), gr.update(choices=_get_done_choices()), _video_progress_html(), _device_status_text()
+     if s1 is None and s2 is None and s3 is None and s4 is None:
+@@ -9861,7 +9862,8 @@
+                effect_3d=(str(effect_3d) if effect_3d not in (None, "") else None),                         # v11.2.217 (SDOS-217)
+                effect_3d_strength=(str(effect_3d_strength) if effect_3d_strength not in (None, "") else None),   # v11.2.220
+                effect_3d_blur=(str(effect_3d_blur) if effect_3d_blur not in (None, "") else None),   # v11.2.221
+-               effect_3d_ai=(str(effect_3d_ai) if effect_3d_ai not in (None, "") else None))         # v11.2.224
++               effect_3d_ai=(str(effect_3d_ai) if effect_3d_ai not in (None, "") else None),         # v11.2.224
++               effect_3d_motion=(str(effect_3d_motion) if effect_3d_motion not in (None, "") else None))   # v11.2.226
+ 
+     try:
+         _save_ui_session(
+diff -ruN v11.2.225_GhostFree/depth3d.py v11.2.226_CameraOrbit/depth3d.py
+--- v11.2.225_GhostFree/depth3d.py	2026-12-07 14:01:05.854231220 +0000
++++ v11.2.226_CameraOrbit/depth3d.py	2026-12-08 00:32:04.849372973 +0000
+@@ -30,6 +30,12 @@
+           move more than the wall behind them. The people stay one solid piece each at the front (their faces keep their shape,
+           SDOS-222); the background's depth is smoothed over frames (the model's own jitter) and never comes in front of them.
+ 
++v11.2.226 (SDOS-226) "3D motion": sway (as before) or camera orbit. In the sway the screen's plane is in the middle of the scene, so
++  the people swing one way and the background the other (and a slow push in and out, a little up and down). In the camera orbit
++  the plane is the people's own: like a camera moving round a subject it keeps pointing at, the people stay where they are and
++  only the background slides behind them, sideways only (no up-down, no push, no vertigo). The people and the background keep
++  the same depth difference as in the sway.
++
+ Colour: frames are read and written by ffmpeg with the BT.709 matrix both ways (as the job's own encoder writes them), so
+ the pass adds only the codec's own noise (swscale's accurate rounding: without it the round trip came out 2 levels darker). The audio is copied as it is.
+ """
+@@ -129,6 +135,15 @@
+     return float(STRENGTH.get(s, 1.0))
+ 
+ 
++MOTIONS = ("sway", "orbit")
++
++
++def parse_motion(v):
++    """v11.2.226: the app's "3D motion" -> "sway" (anything unknown or missing) or "orbit"."""
++    s = str(v if v is not None else "").strip().lower().replace(" ", "").replace("_", "").replace("-", "")
++    return "orbit" if s.startswith(("orbit", "cameraorbit", "camera")) else "sway"
++
++
+ def parse_ai(v):
+     """v11.2.224: the app's "AI scene depth" switch -> bool (off for anything unknown or missing)."""
+     return str(v if v is not None else "").strip().lower() in ("1", "true", "on", "yes", "ai")
+@@ -261,8 +276,14 @@
+ class Effect3D:
+     """Frame by frame: apply(frame_bgr, index) -> frame_bgr. fps sets the sway's speed."""
+ 
+-    def __init__(self, mode, width, height, fps, strength="normal", blur="light", ai=False):
++    def __init__(self, mode, width, height, fps, strength="normal", blur="light", ai=False, motion="sway"):
+         self.mode = parse_mode(mode)
++        # v11.2.226: the camera orbit - the still plane is the people's (they do not move), sideways only, no push, no vertigo
++        self.orbit = parse_motion(motion) == "orbit" and self.mode in MOTION_MODES
++        self.focus = float(P["depth_person"]) if self.orbit else float(P["depth_focus"])
++        self.sway_vert = 0.0 if self.orbit else float(P["sway_vert"])
++        self.push_amt = 0.0 if self.orbit else float(P["push"])
++        self.vertigo_amt = 0.0 if self.orbit else float(P["vertigo"])
+         self.k = parse_strength(strength)                    # v11.2.220
+         self.blur = parse_blur(blur)                         # v11.2.221
+         # v11.2.224: Extra strong, and the AI scene depth (motion modes only); both draw the frame in two layers
+@@ -369,15 +390,18 @@
+             d = cv2.GaussianBlur(d, (0, 0), k / 2.0)
+         ph = 2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["sway_period"])
+         A = float(P["sway_amp"]) * self.W * self.k
+-        rel = d - float(P["depth_focus"])
++        # the still plane: the screen's (sway) - or, in the camera orbit, the people's, blended in as people are present (fx_w), so an
++        # empty scene sways as it always did and people fading in or out do not make it jump
++        fo = self.focus if not self.orbit else float(P["depth_focus"]) + (self.focus - float(P["depth_focus"])) * float(self.fx_w)
++        rel = d - fo
+         dx = A * math.sin(ph) * rel
+-        dy = A * float(P["sway_vert"]) * math.sin(ph + math.pi / 2.0) * rel
++        dy = A * self.sway_vert * math.sin(ph + math.pi / 2.0) * rel
+         # v11.2.220: the slow push in and out - near things grow more than far ones
+-        sc = 1.0 + float(P["push"]) * self.k * math.sin(ph / 2.0) * rel
++        sc = 1.0 + self.push_amt * self.k * math.sin(ph / 2.0) * rel
+         if self.extra:
+             # v11.2.224: the slow vertigo - the far background grows and shrinks, the people (depth 1) keep their size
+             vt = 0.5 - 0.5 * math.cos(2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["vertigo_period"]))
+-            sc = sc * (1.0 + float(P["vertigo"]) * vt * np.clip(1.0 - d / float(P["depth_person"]), 0.0, 1.0))
++            sc = sc * (1.0 + self.vertigo_amt * vt * np.clip(1.0 - d / float(P["depth_person"]), 0.0, 1.0))
+         z = 1.0 + (float(P["zoom"]) - 1.0) * self.k
+         cx, cy = (self.W - 1) / 2.0, (self.H - 1) / 2.0
+         mx = (cx + (self.xx - cx) / (z * sc) - dx).astype(np.float32)
+@@ -526,13 +550,13 @@
+         vertigo: the far background grows and shrinks, the people (depth 1) keep their size."""
+         ph = 2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["sway_period"])
+         A = float(P["sway_amp"]) * self.W * self.k
+-        rel = d - float(P["depth_focus"])
++        rel = d - self.focus
+         dx = A * math.sin(ph) * rel
+-        dy = A * float(P["sway_vert"]) * math.sin(ph + math.pi / 2.0) * rel
+-        sc = 1.0 + float(P["push"]) * self.k * math.sin(ph / 2.0) * rel
++        dy = A * self.sway_vert * math.sin(ph + math.pi / 2.0) * rel
++        sc = 1.0 + self.push_amt * self.k * math.sin(ph / 2.0) * rel
+         if self.extra:
+             vt = 0.5 - 0.5 * math.cos(2.0 * math.pi * (index / max(1.0, self.fps)) / float(P["vertigo_period"]))
+-            sc = sc * (1.0 + float(P["vertigo"]) * vt * np.clip(1.0 - np.asarray(d, np.float32) / float(P["depth_person"]), 0.0, 1.0))
++            sc = sc * (1.0 + self.vertigo_amt * vt * np.clip(1.0 - np.asarray(d, np.float32) / float(P["depth_person"]), 0.0, 1.0))
+         z = 1.0 + (float(P["zoom"]) - 1.0) * self.k
+         cx, cy = (self.W - 1) / 2.0, (self.H - 1) / 2.0
+         mx = (cx + (self.xx - cx) / (z * sc) - dx).astype(np.float32)
+@@ -551,7 +575,7 @@
+         if bgd is None:
+             bgd = self.floor
+         mxb, myb = self._maps_d(bgd, index)
+-        dp = float(P["depth_person"]) * w + float(P["depth_focus"]) * (1.0 - w)    # (fading: the people come to the screen's plane)
++        dp = float(P["depth_person"]) * w + self.focus * (1.0 - w)    # (fading: the people come to the screen's plane)
+         mxp, myp = self._maps_d(dp, index)
+         fg = self._fg_estimate(frame, alpha)
+         if self.extra and self.mode == "look_depth":
+@@ -652,7 +676,9 @@
+                 ", and seen in other frames for %.0f %% of it; camera not followed on %d frames" % (
+                     100.0 * s["hole_seen_px"] / max(1, s["hole_px"]), s["track_fail"]) if int(P["fill_plate"]) else ""))
+         if self.extra:
+-            extra += "; EXTRA strong (vertigo%s)" % (", haze" if float(P["haze"]) > 0.0 else "")
++            extra += "; EXTRA strong (%s%s)" % ("no vertigo in the orbit" if self.orbit else "vertigo", ", haze" if float(P["haze"]) > 0.0 else "")
++        if self.orbit:
++            extra += "; CAMERA ORBIT (the people stay put, the background slides)"
+         if self.layered:
+             pass
+         if self.ai_asked:
+@@ -674,14 +700,14 @@
+     return w, h, fps, n
+ 
+ 
+-def apply_file(src, dst, mode, cancel=None, progress=None, ffmpeg="ffmpeg", strength="normal", blur="light", ai=False):
++def apply_file(src, dst, mode, cancel=None, progress=None, ffmpeg="ffmpeg", strength="normal", blur="light", ai=False, motion="sway"):
+     """The finished video src -> dst with the 3D effect (audio copied). Returns a summary dict. Raises on failure (the
+     caller keeps src). cancel(): True stops it (RuntimeError); progress(done, total)."""
+     mode = parse_mode(mode)
+     w, h, fps, n = _probe(src)
+     if w <= 0 or h <= 0:
+         raise RuntimeError("3D: could not read %s" % src)
+-    eff = Effect3D(mode, w, h, fps, strength, blur, ai=parse_ai(ai) if not isinstance(ai, bool) else ai)
++    eff = Effect3D(mode, w, h, fps, strength, blur, ai=parse_ai(ai) if not isinstance(ai, bool) else ai, motion=motion)
+     dec = subprocess.Popen([ffmpeg, "-v", "error", "-i", src, "-map", "0:v:0",
+                             "-vf", "scale=in_color_matrix=bt709:in_range=tv:flags=accurate_rnd+full_chroma_int,format=bgr24",
+                             "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"],
+@@ -742,7 +768,7 @@
+     if eff.stats["frames"] and eff.stats["no_model"] == eff.stats["frames"]:
+         raise RuntimeError("3D: the person segmenter is unavailable (%s)" % _seg_state())
+     return {"mode": mode, "frames": i, "seconds": round(time.time() - t0, 1), "summary": eff.summary(),
+-            "extra": bool(eff.extra), "ai": eff.ai is not None, "ai_asked": bool(eff.ai_asked),
++            "extra": bool(eff.extra), "ai": eff.ai is not None, "ai_asked": bool(eff.ai_asked), "orbit": bool(eff.orbit),
+             "ai_error": (_DN["error"] if eff.ai_asked and eff.ai is None else None)}
+ 
+ 
+diff -ruN v11.2.225_GhostFree/phoenix_api_adapter.py v11.2.226_CameraOrbit/phoenix_api_adapter.py
+--- v11.2.225_GhostFree/phoenix_api_adapter.py	2026-12-07 13:34:26.905690867 +0000
++++ v11.2.226_CameraOrbit/phoenix_api_adapter.py	2026-12-08 00:31:47.444436338 +0000
+@@ -100,7 +100,8 @@
+         # v11.2.217-221: the 3D effect (Ultra only) - effect_3d: none / popout / depth / popout_depth / look / look_depth;
+         # effect_3d_strength: subtle / normal / strong / extra (v11.2.224); effect_3d_blur (the depth look's background): none /
+         # light / normal; effect_3d_ai (v11.2.224, the AI scene depth, with motion): on / off
+-        "effect_3d", "effect_3d_strength", "effect_3d_blur", "effect_3d_ai",
++        # effect_3d_motion (v11.2.226): sway / orbit (the camera moves round the people: they stay put, the background slides)
++        "effect_3d", "effect_3d_strength", "effect_3d_blur", "effect_3d_ai", "effect_3d_motion",
+     }
+     return {k: s[k] for k in allowed if k in s}
+ 
+@@ -627,6 +628,7 @@
+         effect_3d_strength=defaults.get("effect_3d_strength"),   # v11.2.220
+         effect_3d_blur=defaults.get("effect_3d_blur"),           # v11.2.221
+         effect_3d_ai=defaults.get("effect_3d_ai"),               # v11.2.224
++        effect_3d_motion=defaults.get("effect_3d_motion"),       # v11.2.226
+     )
+ 
+     message = str(result[0]) if result else ""
+diff -ruN v11.2.225_GhostFree/swap_engine.py v11.2.226_CameraOrbit/swap_engine.py
+--- v11.2.225_GhostFree/swap_engine.py	2026-12-07 14:14:57.869467738 +0000
++++ v11.2.226_CameraOrbit/swap_engine.py	2026-12-08 00:31:47.446142952 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.225-ghostfree"
++ENGINE_VERSION = "aequus-1.2.226-cameraorbit"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
