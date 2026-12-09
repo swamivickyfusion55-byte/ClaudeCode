@@ -1,0 +1,201 @@
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.73_CameraOrbit/README.md Phoenix_APK_Builder_1.2.74_ShowReason/README.md
+--- Phoenix_APK_Builder_1.2.73_CameraOrbit/README.md	2026-12-08 00:36:07.132565908 +0000
++++ Phoenix_APK_Builder_1.2.74_ShowReason/README.md	2026-12-09 01:20:52.778111449 +0000
+@@ -8,10 +8,19 @@
+ pinned: false
+ ---
+ 
+-# Phoenix APK Builder 1.2.73 (3D motion: sway or camera orbit)
++# Phoenix APK Builder 1.2.74 (a failed part says why; temporary Space errors are waited out)
+ 
+ Upload these six files: `Dockerfile`, `app.py`, `build.sh`, `gradle.properties`, `README.md`, `source.zip`. The page title must
+-say Phoenix Mobile 1.2.73. versionCode is **193**.
++say Phoenix Mobile 1.2.74. versionCode is **194**.
++
++**1.2.74 - a part that failed to start:** the card now shows **why** under its name, in red. Before, the reason was added to the card's name
++("Ph job - SwamitechGradio17 - part ... - <reason>") and the card cut the name off after "part...", so a failed part never said why (the
++progress row that holds the status text is not drawn for a Failed card). And when the **Space itself answers with a temporary error** - its
++face-swap model could not be downloaded just now ("Model load failed ... could not download ... any mirror"), a rate limit, a 5xx, a Space
++still starting - the part waits a minute and tries again, up to 5 times ("Space says: ... trying again in a minute (2 of 5)"), instead of
++failing at once. Pairs with **Space v11.2.228** (its model download retries three times). Everything else as 1.2.73.
++
++## 1.2.73 (3D motion: sway or camera orbit)
+ 
+ **1.2.73 - 3D motion (needs Space v11.2.226; Ultra):** with Depth motion, Pop-out + depth motion or Depth look + motion, a **3D motion**
+ choice under 3D strength: **Sway** (as before: the picture sways, the people and the background move against each other) or
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.73_CameraOrbit/app.py Phoenix_APK_Builder_1.2.74_ShowReason/app.py
+--- Phoenix_APK_Builder_1.2.73_CameraOrbit/app.py	2026-12-08 00:36:07.132443332 +0000
++++ Phoenix_APK_Builder_1.2.74_ShowReason/app.py	2026-12-09 01:20:52.777957111 +0000
+@@ -10,7 +10,7 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.73"
++VER = "1.2.74"
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+ INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
+@@ -105,7 +105,7 @@
+ 
+     started = time.time()
+     header = [
+-        "=== Phoenix Mobile 1.2.73 build ===",
++        "=== Phoenix Mobile 1.2.74 build ===",
+         _env_report(),
+         "",
+         "=== Launching build.sh ===",
+@@ -162,7 +162,7 @@
+     if apk_out is None:
+         yield (
+             log,
+-            "**Build reported success but PhnxMobile-1.2.73-debug.apk was not produced.** "
++            "**Build reported success but PhnxMobile-1.2.74-debug.apk was not produced.** "
+             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
+             None,
+             None,
+@@ -185,10 +185,10 @@
+             info = fh.read().strip()
+     except OSError:
+         pass
+-    if info and ("1.2.73" not in info or "versionCode 193" not in info):
++    if info and ("1.2.74" not in info or "versionCode 194" not in info):
+         yield (
+             log,
+-            "**Not offering this file.** It is not versionCode 193 (1.2.73). "
++            "**Not offering this file.** It is not versionCode 194 (1.2.74). "
+             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
+             + info + "\n```",
+             None,
+@@ -297,12 +297,12 @@
+     yield "\n".join(lines)
+ 
+ 
+-with gr.Blocks(title="Phoenix Mobile 1.2.73 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
++with gr.Blocks(title="Phoenix Mobile 1.2.74 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.73</h1>"
+-        "<p>versionCode 193. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
++        "<div id='phx-head'><h1>Phoenix Mobile 1.2.74</h1>"
++        "<p>versionCode 194. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
+         "Tap draws a free shape on the dark patch, at most 4 square inches. "
+-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.73-debug.apk</a>.</p></div>"
++        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.74-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
+@@ -380,7 +380,7 @@
+     def phoenix_apk(request: Request):
+         path = _official_apk()
+         if path is None:
+-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.73-debug.apk yet. Press Build APK first.")
++            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.74-debug.apk yet. Press Build APK first.")
+         size = os.path.getsize(path)
+         name = os.path.basename(path)
+         common = {
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.73_CameraOrbit/build.sh Phoenix_APK_Builder_1.2.74_ShowReason/build.sh
+--- Phoenix_APK_Builder_1.2.73_CameraOrbit/build.sh	2026-12-08 00:36:07.132373277 +0000
++++ Phoenix_APK_Builder_1.2.74_ShowReason/build.sh	2026-12-09 01:20:52.777880947 +0000
+@@ -5,7 +5,7 @@
+ cd "$ROOT/source"
+ # The file name follows the app version, so the page and the APK cannot disagree.
+ VER="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+-VER="${VER:-1.2.73}"
++VER="${VER:-1.2.74}"
+ 
+ echo "=== Phoenix v$VER static release audit ==="
+ python3 -u tools/audit/m3_audit.py .
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.73_CameraOrbit/src/CHANGELOG.md Phoenix_APK_Builder_1.2.74_ShowReason/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.73_CameraOrbit/src/CHANGELOG.md	2026-12-08 00:36:07.132685476 +0000
++++ Phoenix_APK_Builder_1.2.74_ShowReason/src/CHANGELOG.md	2026-12-09 01:20:52.778215839 +0000
+@@ -1,3 +1,14 @@
++# v1.2.74 - a failed part says why; temporary Space errors are waited out
++
++- **Asked:** a screenshot of three parts (Gradio15, 16, 17), all "Ph job - SwamitechGradioNN - part..." FAILED at the same minute, and "Why this error".
++- **Cause of the missing reason:** `updateHistory(..., errorName = lastError)` appends the error to the card's NAME; the name is cut off after "part...";
++  a Failed card does not draw its progress row, which is where the eta / status text is shown. So the reason was never readable.
++- **Changes:** `MainActivity.kt` - a Failed card shows `detail` (else `eta`) under its title, in red. `PhoenixViewModel.kt` - the failure keeps the reason in
++  `eta` / `detail` (not in the name); `isTransientSpaceError(why)` (model load failed / could not download / any mirror / HTTP 429, 5xx / try again / is
++  starting ...) makes the part wait a minute and try again, up to 5 times, before it fails.
++- **Checked here:** the classifier compiled as it is and run on 14 messages; every source compiled with the Kotlin 2.0.21 compiler against 1.2.73's
++  (error-set difference). **Not checked here:** a Gradle / Android build and the app on a phone.
++
+ # v1.2.73 - 3D motion: sway or camera orbit
+ 
+ - **Asked:** "Instead of background and objects shaking, would it be possible to make an effect of camera angle moving slightly
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.73_CameraOrbit/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.74_ShowReason/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.73_CameraOrbit/src/app/build.gradle.kts	2026-12-08 00:36:07.132308042 +0000
++++ Phoenix_APK_Builder_1.2.74_ShowReason/src/app/build.gradle.kts	2026-12-09 01:20:52.777815530 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 193
+-        versionName = "1.2.73"
++        versionCode = 194
++        versionName = "1.2.74"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.73_CameraOrbit/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.73_CameraOrbit/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-08 00:36:07.131978711 +0000
++++ Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-09 01:20:52.777668513 +0000
+@@ -1830,6 +1830,11 @@
+                         }
+                     }
+ 
++                    // 1.2.74: why a part failed (it was only in the card's name, cut off after "part...")
++                    if (failed) {
++                        val why = item.detail.ifBlank { item.eta }.takeIf { it.isNotBlank() && it != "\u2014" && it != "-" }
++                        if (why != null) Text(why, color = Burgundy, fontSize = 11.sp, maxLines = 6)
++                    }
+                     if (item.status !in setOf("Done", "Failed", "Monitoring stopped")) {
+                         LinearProgressIndicator(
+                             progress = { item.progress.coerceIn(0f, 1f) },
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.73_CameraOrbit/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.73_CameraOrbit/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-08 00:36:06.806576509 +0000
++++ Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-09 01:20:52.776978424 +0000
+@@ -58,6 +58,16 @@
+         val EFFECT_3D_STRENGTHS = listOf("Subtle", "Normal", "Strong", "Extra strong")      // 1.2.68; 1.2.71: Extra strong (Space v11.2.224+)
+         /** 1.2.71: the 3D choices that move (the AI scene depth is offered with these). */
+         val EFFECT_3D_MOTIONS = listOf("Sway", "Camera orbit (people steady)")      // 1.2.73
++        /**
++         * 1.2.74: an error the Space answers with that goes away by itself (its face-swap model could not be downloaded just now, a
++         * mirror rate-limiting, the Space still starting or loading): the part waits and tries again instead of failing at once.
++         */
++        fun isTransientSpaceError(why: String): Boolean {
++            val m = why.lowercase()
++            return listOf("model load failed", "could not download", "any mirror", "http 500", "http 502", "http 503", "http 504",
++                "http 429", "too many requests", "temporarily", "try again", "is starting", "is building", "is loading", "still loading").any { it in m }
++        }
++        private const val SOFT_TRIES = 5                      // 1.2.74: 5 tries, a minute apart
+         fun effect3dMoves(choice: String) = choice == "Depth motion" || choice == "Pop-out + depth motion" || choice == "Depth look + motion (no bars)"
+         val EFFECT_3D_BLURS = listOf("None", "Light", "Normal")            // 1.2.69: the depth look's background blur
+         val EFFECT_3D_CHOICES = listOf("None", "Depth look (no bars)", "Depth look + motion (no bars)", "Depth motion",
+@@ -2452,6 +2462,7 @@
+             }
+             try {
+             var wakeTries = 0
++            var softTries = 0                                  // 1.2.74
+             var stallTries = 0
+             while (true) {
+             try {
+@@ -2608,8 +2619,18 @@
+                         Thread.sleep(12_000L)
+                         continue
+                     }
++                    // 1.2.74: a temporary error the Space answered with (its model download, a restart): wait and try again
++                    if (isTransientSpaceError(why) && softTries < SOFT_TRIES) {
++                        softTries++
++                        updateHistory(localId, status = "Connecting", eta = "Space says: ${why.take(80)} - trying again in a minute ($softTries of $SOFT_TRIES)",
++                            detail = why.take(300))
++                        status = "$spaceLabel: ${why.take(140)}. Trying again in a minute ($softTries of $SOFT_TRIES)."
++                        delay(60_000L)
++                        continue
++                    }
+                     lastError = why
+-                    updateHistory(localId, status = "Failed", eta = "—", errorName = lastError)
++                    // 1.2.74: the reason is kept on the card (shown under its name) - not added to the name, where it was cut off
++                    updateHistory(localId, status = "Failed", eta = why.take(140), detail = why.take(300))
+                     status = "Job failed on $spaceLabel: ${lastError}"
+                     break
+                 }

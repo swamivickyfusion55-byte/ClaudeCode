@@ -1,0 +1,14 @@
+v11.2.228 ModelRetry + app 1.2.74 ShowReason
+
+1. The Space's real submit endpoint (api_submit_video, stubbed gradio, the real swap model), with exactly what app 1.2.73 sends (Ultra, look_depth, extra strong,
+   light, AI on, motion orbit): v11.2.225 and v11.2.227 both answer {"ok": true, "job_id": ..., "status": "processing"} - the Space does not reject these settings.
+2. The model download (submit_test2.py, hf_hub_download stubbed to fail with "429 Too Many Requests"):
+   227, the first 6 attempts fail:  job refused  "Model load failed: Could not download inswapper_128.onnx from any mirror" after 5 attempts (one round)
+   228, the first 6 attempts fail:  job accepted after 7 attempts (round 2)
+   228, every attempt fails:        job refused after 15 attempts (3 rounds, 20 s apart), message "... any mirror (3 rounds) ... Tried: round 2 ..." (the last 10)
+3. App 1.2.74: H174_test.kt compiled as it is, 14 of 14 pass (the Space's own messages "Model load failed ...", HTTP 429 / 503, "is starting" are waited out;
+   "Upload at least one replacement face", "Upload a target video", "invalid_settings", "Phoenix returned no job ID", "Phoenix rejected the job", an empty message are not).
+   The compile comparison against 1.2.73: only names the sandbox has no classes for; delay is imported and the block is a coroutine (it already calls pollPhoenixJob).
+4. What the user's screenshot showed: three parts (Gradio15, 16, 17) "Ph job - SwamitechGradioNN - part..." FAILED at the same minute, no reason visible. Cause of the missing
+   reason (found in the code): the error was appended to the card's NAME and cut off; a Failed card does not draw its progress row (where the eta text is). The reason itself
+   was not recoverable from the screenshot.
