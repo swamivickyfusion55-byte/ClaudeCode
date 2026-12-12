@@ -6313,7 +6313,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
             _TURN_STATS[_tk_] = 0
         for _uk_ in getattr(_E, "UPRIGHT_STATS", {}):      # v11.2.215
             _E.UPRIGHT_STATS[_uk_] = 0
-        _E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0, reduced=0, dropped=0, no_lips=0)      # v11.2.229
+        _E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0, reduced=0, dropped=0, no_lips=0, contact=0)      # v11.2.229
         _E._TURN_SIGN.clear()
         _E._TURN_D.clear()
         for _sk_ in _E.SIDE_STATS:
@@ -9079,9 +9079,9 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                          int(_TURN_STATS.get("past", 0)), int(_TURN_STATS.get("frames_given_back", 0)),
                          int(_TURN_STATS.get("frames_partly", 0)), int(_TURN_STATS.get("contact_kept", 0)))
             _tws = getattr(_E, "TURNWARP_STATS", {}) or {}
-            logging.info("TURN-WARP: the swapped face re-projected for a head turned beyond what the swap network draws on %d paintings (mean %.1f deg, most %.1f deg; %d of them cut back to keep the lips inside the paint, %d left as they were because the lips would be cut off, %d with no distinct lips to judge by) (SDOS-229)",
+            logging.info("TURN-WARP: the swapped face re-projected for a head turned beyond what the swap network draws on %d paintings (mean %.1f deg, most %.1f deg; %d of them cut back to keep the lips inside the paint, %d left as they were because the lips would be cut off, %d with no distinct lips to judge by; %d not touched because the face was touching another) (SDOS-229)",
                          int(_tws.get("warped", 0)), float(_tws.get("deg_sum", 0.0)) / max(1, int(_tws.get("warped", 0))), float(_tws.get("max", 0.0)),
-                         int(_tws.get("reduced", 0)), int(_tws.get("dropped", 0)), int(_tws.get("no_lips", 0)))
+                         int(_tws.get("reduced", 0)), int(_tws.get("dropped", 0)), int(_tws.get("no_lips", 0)), int(_tws.get("contact", 0)))
             _us = getattr(_E, "UPRIGHT_STATS", {}) or {}
             logging.info("UPRIGHT: faces lying on their side (or in a wide box) looked at on a picture turned upright %d, read from there %d; "
                          "turns read on the upright picture %d (SDOS-215)", int(_us.get("looked", 0)), int(_us.get("refined", 0)),

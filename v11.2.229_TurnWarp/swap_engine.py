@@ -3725,6 +3725,9 @@ class AlignedCompositor:
         try:
             if not bool(int(_P.get("turn_warp", 1))):
                 return 0.0, 1.0
+            if getattr(face, "_partners", None):                # a face touching another (a kiss): the contact edge and the chin are placed by the rules of 11.2.210-215, not touched here
+                TURNWARP_STATS["contact"] += 1
+                return 0.0, 1.0
             y = getattr(face, "_turn_yaw_now", None)
             if y is None:
                 y = getattr(track, "turn_yaw", None) if track is not None else None
@@ -3984,7 +3987,7 @@ def turn_yaw(img, face):
     return None if r is None else r[0]
 
 
-TURNWARP_STATS = {"warped": 0, "deg_sum": 0.0, "max": 0.0, "reduced": 0, "dropped": 0, "no_lips": 0}
+TURNWARP_STATS = {"warped": 0, "deg_sum": 0.0, "max": 0.0, "reduced": 0, "dropped": 0, "no_lips": 0, "contact": 0}
 _TURN_D = {}             # id(track) -> the smoothed extra turn in degrees
 _TURN_SIGN = {}          # id(track) -> the side a head is turned to (+1 / -1), kept while its 5 points are not trusted (a track allows no new attributes)
 

@@ -49,7 +49,7 @@ def face_im(lip_x):
 wide = np.ones((S, S), np.float32)                              # a paste mask that takes the whole crop
 im = face_im(cx + 0.45 * R)
 def go(face, yaw, mask, fake=im):
-    E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0, reduced=0, dropped=0, no_lips=0); E._TURN_D.clear(); E._TURN_SIGN.clear()
+    E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0, reduced=0, dropped=0, no_lips=0, contact=0); E._TURN_D.clear(); E._TURN_SIGN.clear()
     t = Tr(); t.turn_yaw = yaw; face._turn_yaw_now = yaw
     return comp._turn_apply(fake, mask, face, M, t)
 check("below the cap (a 40 deg head): the crop is returned as it is", go(Fc(), 40.0, wide) is im)
@@ -80,4 +80,8 @@ o3 = go(Fc(), 72.0, tight)
 check("lips already outside the mask: left as they were or not worse", (o3 is im) or ret(o3, tight) >= 0.85 * ret(im, tight), E.TURNWARP_STATS)
 bare = np.full((S, S, 3), (120, 150, 200), np.uint8)
 check("no distinct lips to judge by: left as it was (and counted)", go(Fc(), 72.0, wide, fake=bare) is bare and E.TURNWARP_STATS["no_lips"] == 1, E.TURNWARP_STATS)
+fc = Fc(); fc._partners = [{"kps": None}]
+check("a face touching another (a kiss): left exactly as it was, and counted", go(fc, 72.0, wide) is im and E.TURNWARP_STATS["contact"] == 1, E.TURNWARP_STATS)
+fc2 = Fc(); fc2._partners = []
+check("no partners (an empty list): corrected as usual", go(fc2, 72.0, wide) is not im)
 print("%d failed" % fails); sys.exit(1 if fails else 0)
