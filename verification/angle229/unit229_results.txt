@@ -1,0 +1,15 @@
+   bars at [40.0, 71.0] -> turned +20 toward +x: [57.5, 87.0] | toward -x: [24.5, 53.5]
+PASS toward +x: the +x bar goes outward toward the silhouette (x = cx + R sin(17.5+20 deg) = 87)  [[(57.5, 4), (87.0, 3)]]
+PASS toward +x: the other bar moves toward the middle and on (x = cx + R sin(-17.5+20 deg) = 58)  [[(57.5, 4), (87.0, 3)]]
+PASS toward +x: the bar near the silhouette is foreshortened (its width does not grow)
+PASS toward -x: the mirror image (the -x bar goes outward to x = cx - R sin(17.5+20 deg) = 25)  [[(24.5, 2), (53.5, 4)]]
+PASS rows are not moved (a horizontal bar stays)
+PASS a larger crop (a restored 256 face) keeps its size
+PASS outside the cylinder the crop is unchanged
+PASS below the cap (a 40 deg head): the crop is returned as it is
+PASS 72 deg (cap 55, gain 1): re-projected by 17 deg  [{'warped': 1, 'deg_sum': 17.0, 'max': 17.0}]
+PASS 88 deg: capped at turn_warp_max (30)  [30.0]
+PASS switched off (turn_warp = 0): the crop is returned as it is
+PASS the nose on the left of the eyes' middle: turned toward -x (the other way)
+PASS the nose on the right: turned toward +x
+0 failed

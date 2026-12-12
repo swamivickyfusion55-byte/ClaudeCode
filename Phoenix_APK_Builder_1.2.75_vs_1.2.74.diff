@@ -1,0 +1,264 @@
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.74_ShowReason/README.md Phoenix_APK_Builder_1.2.75_GetVideoAgain/README.md
+--- Phoenix_APK_Builder_1.2.74_ShowReason/README.md	2026-12-09 01:20:52.778111449 +0000
++++ Phoenix_APK_Builder_1.2.75_GetVideoAgain/README.md	2026-12-12 02:15:10.764723745 +0000
+@@ -8,10 +8,20 @@
+ pinned: false
+ ---
+ 
+-# Phoenix APK Builder 1.2.74 (a failed part says why; temporary Space errors are waited out)
++# Phoenix APK Builder 1.2.75 (a part is never "Done" without its video; Get video again)
+ 
+ Upload these six files: `Dockerfile`, `app.py`, `build.sh`, `gradle.properties`, `README.md`, `source.zip`. The page title must
+-say Phoenix Mobile 1.2.74. versionCode is **194**.
++say Phoenix Mobile 1.2.75. versionCode is **195**.
++
++**1.2.75 - cards that were Done but had no video (only a Delete button, no Download button) and so kept the merge waiting:** when another
++step was saving the same video, or the app thought it was saved already, it waited 12 s for the file and then marked the card Done even
++with no file; a part's video can take longer to come down. The merge counts only parts with a file, so it waited for them for ever.
++Now the app waits up to 60 s for the other save and **never marks a card Done without its file** (if there is none, it downloads the
++video again). **Cards already in that state** are fetched again from their Space when the app is opened (the Space keeps a finished
++result **12 hours**), or tap **Get video again** on the card; when the last missing part is down the merge starts by itself.
++Needs nothing from the Space. Everything else as 1.2.74.
++
++## 1.2.74 (a failed part says why; temporary Space errors are waited out)
+ 
+ **1.2.74 - a part that failed to start:** the card now shows **why** under its name, in red. Before, the reason was added to the card's name
+ ("Ph job - SwamitechGradio17 - part ... - <reason>") and the card cut the name off after "part...", so a failed part never said why (the
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.74_ShowReason/app.py Phoenix_APK_Builder_1.2.75_GetVideoAgain/app.py
+--- Phoenix_APK_Builder_1.2.74_ShowReason/app.py	2026-12-09 01:20:52.777957111 +0000
++++ Phoenix_APK_Builder_1.2.75_GetVideoAgain/app.py	2026-12-12 02:12:59.853305502 +0000
+@@ -10,7 +10,7 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.74"
++VER = "1.2.75"
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+ INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
+@@ -105,7 +105,7 @@
+ 
+     started = time.time()
+     header = [
+-        "=== Phoenix Mobile 1.2.74 build ===",
++        "=== Phoenix Mobile 1.2.75 build ===",
+         _env_report(),
+         "",
+         "=== Launching build.sh ===",
+@@ -162,7 +162,7 @@
+     if apk_out is None:
+         yield (
+             log,
+-            "**Build reported success but PhnxMobile-1.2.74-debug.apk was not produced.** "
++            "**Build reported success but PhnxMobile-1.2.75-debug.apk was not produced.** "
+             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
+             None,
+             None,
+@@ -185,10 +185,10 @@
+             info = fh.read().strip()
+     except OSError:
+         pass
+-    if info and ("1.2.74" not in info or "versionCode 194" not in info):
++    if info and ("1.2.75" not in info or "versionCode 195" not in info):
+         yield (
+             log,
+-            "**Not offering this file.** It is not versionCode 194 (1.2.74). "
++            "**Not offering this file.** It is not versionCode 195 (1.2.75). "
+             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
+             + info + "\n```",
+             None,
+@@ -297,12 +297,12 @@
+     yield "\n".join(lines)
+ 
+ 
+-with gr.Blocks(title="Phoenix Mobile 1.2.74 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
++with gr.Blocks(title="Phoenix Mobile 1.2.75 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.74</h1>"
+-        "<p>versionCode 194. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
++        "<div id='phx-head'><h1>Phoenix Mobile 1.2.75</h1>"
++        "<p>versionCode 195. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
+         "Tap draws a free shape on the dark patch, at most 4 square inches. "
+-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.74-debug.apk</a>.</p></div>"
++        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.75-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
+@@ -380,7 +380,7 @@
+     def phoenix_apk(request: Request):
+         path = _official_apk()
+         if path is None:
+-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.74-debug.apk yet. Press Build APK first.")
++            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.75-debug.apk yet. Press Build APK first.")
+         size = os.path.getsize(path)
+         name = os.path.basename(path)
+         common = {
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.74_ShowReason/build.sh Phoenix_APK_Builder_1.2.75_GetVideoAgain/build.sh
+--- Phoenix_APK_Builder_1.2.74_ShowReason/build.sh	2026-12-09 01:20:52.777880947 +0000
++++ Phoenix_APK_Builder_1.2.75_GetVideoAgain/build.sh	2026-12-12 02:12:59.853218325 +0000
+@@ -5,7 +5,7 @@
+ cd "$ROOT/source"
+ # The file name follows the app version, so the page and the APK cannot disagree.
+ VER="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+-VER="${VER:-1.2.74}"
++VER="${VER:-1.2.75}"
+ 
+ echo "=== Phoenix v$VER static release audit ==="
+ python3 -u tools/audit/m3_audit.py .
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.74_ShowReason/src/CHANGELOG.md Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.74_ShowReason/src/CHANGELOG.md	2026-12-09 01:20:52.778215839 +0000
++++ Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/CHANGELOG.md	2026-12-12 02:15:10.768776873 +0000
+@@ -1,3 +1,17 @@
++# v1.2.75 - never Done without the video; Get video again
++
++- **Asked:** "There are few outcomes where download button is not visible, are they failed ones. Also, the merge is not happening. Is it because of these videos?"
++- **Found:** a Video card shows its Download button and the "Video ready" banner only when it has a file (`uri`). The cards without them were Done with no file:
++  in `pollPhoenixJob`'s "done" branch, the path taken when another step is saving the same job (or the job is marked saved) waited 12 s for the file and then
++  `updateHistory(..., uri = already ?: resultUri?.toString(), status = "Done")` - with both null. `SplitLogic` counts a part as finished only with a file, so the merge
++  waited for them ("missing" parts).
++- **Changes (PhoenixViewModel.kt):** that path waits up to 60 s, and with no file forgets the saved mark (`unmarkSaved`) and downloads again; the "already saved" path likewise;
++  `getVideoAgain(id)` and `repairDoneWithoutFile()` (when the app resumes its jobs) fetch such a card from its Space again (kept 12 h) - the normal download path then
++  saves it and asks for the merge. (MainActivity.kt): a "Get video again" button on such a card.
++- **Checked here:** the repair rule verbatim with the real SplitLogic.kt (10 checks, including the screenshot's case: parts 3 and 4 without a file -> both fetched -> the
++  merge is asked once); every source compiled with Kotlin 2.0.21 against 1.2.74's (only names the sandbox has no classes for). **Not checked here:** a Gradle / Android
++  build and the app on a phone.
++
+ # v1.2.74 - a failed part says why; temporary Space errors are waited out
+ 
+ - **Asked:** a screenshot of three parts (Gradio15, 16, 17), all "Ph job - SwamitechGradioNN - part..." FAILED at the same minute, and "Why this error".
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.74_ShowReason/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.74_ShowReason/src/app/build.gradle.kts	2026-12-09 01:20:52.777815530 +0000
++++ Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/build.gradle.kts	2026-12-12 02:12:59.853119337 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 194
+-        versionName = "1.2.74"
++        versionCode = 195
++        versionName = "1.2.75"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-09 01:20:52.777668513 +0000
++++ Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-12 02:12:59.852996829 +0000
+@@ -1896,6 +1896,15 @@
+                                         Text("Delete", color = Muted, fontSize = 12.sp)
+                                     }
+                                 }
++                                done && item.uri.isNullOrBlank() && !item.remoteJobId.isNullOrBlank() && item.kind == "Video" -> {
++                                    // 1.2.75: finished, but no video file on this phone (the merge cannot use it): fetch it from the Space again
++                                    TextButton({ vm.getVideoAgain(item.id) }) {
++                                        Text("Get video again", color = Burgundy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
++                                    }
++                                    TextButton({ vm.removeHistory(item.id) }) {
++                                        Text("Delete", color = Muted, fontSize = 12.sp)
++                                    }
++                                }
+                                 else ->
+                                     TextButton({ vm.removeHistory(item.id) }) {
+                                         Text("Delete", color = Muted, fontSize = 12.sp)
+diff -ruN -x source.zip Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.74_ShowReason/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-09 01:20:52.776978424 +0000
++++ Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-12 02:12:59.852408809 +0000
+@@ -2778,13 +2778,25 @@
+                         }
+                     }
+                     if (!claimed) {
+-                        repeat(30) {
+-                            existingVideoUri(resultName)?.let { resultUri = it; return@repeat }
+-                            delay(400)
++                        // 1.2.75: another step may be saving this video (a part's can take a minute to come down): wait for it, up to 60 s,
++                        // and never mark the card Done without the file (it was: after 12 s, with no file - the merge then waited for it for ever)
++                        var foundUri: Uri? = null
++                        var waited = 0
++                        while (foundUri == null && waited < 150) {
++                            foundUri = existingVideoUri(resultName)
++                            if (foundUri == null) { delay(400); waited++ }
+                         }
+-                        val already = history.find { it.id == localId }?.uri
+-                        existingVideoUri(resultName)?.let { resultUri = it }
+-                        updateHistory(localId, name = resultName, uri = already ?: resultUri?.toString(), status = "Done", progress = 1f, eta = "Done")
++                        val already = history.find { it.id == localId }?.uri?.takeIf { it.isNotBlank() }
++                        val uriNow = already ?: foundUri?.toString()
++                        if (uriNow.isNullOrBlank()) {
++                            // no file: forget the "saved" mark when nobody is saving it now, and get it from the Space again (kept 12 h)
++                            synchronized(saveLock) { if (jobId !in savingJobIds) unmarkSaved(jobId) }
++                            updateHistory(localId, status = "Downloading", eta = "The saved video was not found - getting it again")
++                            delay(3_000L)
++                            continue
++                        }
++                        foundUri?.let { resultUri = it }
++                        updateHistory(localId, name = resultName, uri = uriNow, status = "Done", progress = 1f, eta = "Done")
+                         persistHistoryNow()
+                         status = "Complete — already saved"
+                         maybeAutoMerge(history.find { it.id == localId }?.groupId)        // 1.2.72
+@@ -2794,12 +2806,17 @@
+                     val already = history.find { it.id == localId }?.uri
+                     if (!already.isNullOrBlank() || alreadySaved(jobId)) {
+                         existingVideoUri(resultName)?.let { resultUri = it }
+-                        markSaved(jobId)
+-                        updateHistory(localId, name = resultName, uri = already ?: resultUri?.toString(), status = "Done", progress = 1f, eta = "Done")
+-                        persistHistoryNow()
+-                        status = "Complete — already saved"
+-                        maybeAutoMerge(history.find { it.id == localId }?.groupId)        // 1.2.72
+-                        return
++                        val uriNow = already?.takeIf { it.isNotBlank() } ?: resultUri?.toString()
++                        if (uriNow.isNullOrBlank()) {
++                            unmarkSaved(jobId)          // 1.2.75: "saved" without a file on the phone: download it again below (it was marked Done with no file)
++                        } else {
++                            markSaved(jobId)
++                            updateHistory(localId, name = resultName, uri = uriNow, status = "Done", progress = 1f, eta = "Done")
++                            persistHistoryNow()
++                            status = "Complete — already saved"
++                            maybeAutoMerge(history.find { it.id == localId }?.groupId)        // 1.2.72
++                            return
++                        }
+                     }
+                     existingVideoUri(resultName)?.let { existing ->
+                         resultUri = existing
+@@ -3062,6 +3079,7 @@
+         }.take(MAX_SPACES)
+         resumable.forEach { resumeOne(it) }
+         syncRunning()
++        runCatching { repairDoneWithoutFile() }                                                                    // 1.2.75
+         viewModelScope.launch(guard + Dispatchers.IO) { delay(5_000L); runCatching { autoMergeSweep() } }      // 1.2.72
+     }
+ 
+@@ -3197,6 +3215,35 @@
+         return prefs.getStringSet(SAVED_JOBS_KEY, emptySet())?.contains(jobId) == true
+     }
+ 
++    /** 1.2.75: forget that a job was saved (its file is not on the phone), so it is downloaded again. */
++    private fun unmarkSaved(jobId: String) {
++        if (jobId.isBlank()) return
++        val next = (prefs.getStringSet(SAVED_JOBS_KEY, emptySet()) ?: emptySet()).toMutableSet()
++        if (next.remove(jobId)) prefs.edit().putStringSet(SAVED_JOBS_KEY, next).commit()
++    }
++
++    /**
++     * 1.2.75: a video card marked Done that has no video file (no Download button, only Delete) - the merge counts only parts with a
++     * file, so it waited for it for ever - is fetched again from its Space, which keeps a finished result 12 hours. True if it was started.
++     */
++    fun getVideoAgain(localId: String): Boolean {
++        val item = history.find { it.id == localId } ?: return false
++        val remoteId = item.remoteJobId
++        if (item.kind != "Video" || item.status != "Done" || !item.uri.isNullOrBlank() || remoteId.isNullOrBlank()) return false
++        if (parallelJobs.containsKey(localId)) return false
++        unmarkSaved(remoteId)
++        updateHistory(localId, status = "Downloading", progress = 0.96f, eta = "Getting the video again")
++        status = "Getting ${item.name} from ${item.spaceLabel} again"
++        resumeOne(history.find { it.id == localId } ?: item)
++        return true
++    }
++
++    /** 1.2.75: every such card, when the app is opened. */
++    private fun repairDoneWithoutFile() {
++        history.filter { it.kind == "Video" && it.status == "Done" && it.uri.isNullOrBlank() && !it.remoteJobId.isNullOrBlank() }
++            .forEach { runCatching { getVideoAgain(it.id) } }
++    }
++
+     private fun markSaved(jobId: String) {
+         if (jobId.isBlank()) return
+         val next = (prefs.getStringSet(SAVED_JOBS_KEY, emptySet()) ?: emptySet()).toMutableSet()
