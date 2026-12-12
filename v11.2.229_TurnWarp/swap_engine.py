@@ -270,7 +270,7 @@ _P = {
                                      # 3D-landmark model reads such a face 8-15 deg more turned than it is (0 = 11.2.214)
     "turn_contact_hold": 0.5,        # ... and for this long (s) after the faces part
     # v11.2.229 (SDOS-229): the swapped face re-projected as if turned further, so its eyes and lips are drawn at the head's angle
-    "turn_warp": 1,                  # 0 = 11.2.228
+    "turn_warp": 0,                  # 0 = 11.2.228 (OFF: see verification/angle229/RESULT.md - the re-projection loses the lips at 60-78 deg, so it is not shipped)
     "turn_warp_cap": 55.0,           # the swap network draws a face's features as for a head turned at most about this far (deg) ...
     "turn_warp_smooth": 0.5,         # smoothing of the extra turn from frame to frame (1 = none)
     "turn_warp_gain": 0.75,          # ... each degree the head is turned beyond it is added to the drawn face's turn, times this ...
