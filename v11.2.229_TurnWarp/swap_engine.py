@@ -272,7 +272,8 @@ _P = {
     # v11.2.229 (SDOS-229): the swapped face re-projected as if turned further, so its eyes and lips are drawn at the head's angle
     "turn_warp": 1,                  # 0 = 11.2.228
     "turn_warp_cap": 55.0,           # the swap network draws a face's features as for a head turned at most about this far (deg) ...
-    "turn_warp_gain": 1.0,           # ... each degree the head is turned beyond it is added to the drawn face's turn, times this ...
+    "turn_warp_smooth": 0.5,         # smoothing of the extra turn from frame to frame (1 = none)
+    "turn_warp_gain": 0.75,          # ... each degree the head is turned beyond it is added to the drawn face's turn, times this ...
     "turn_warp_max": 30.0,           # ... but at most this many degrees
     "turn_warp_cx": 0.4375,          # the face's axis in the aligned crop (the ArcFace template's eyes' middle), share of the crop's width
     "turn_warp_r": 0.40,             # the face's half width (the cylinder's radius), share of the crop's width
@@ -3731,6 +3732,12 @@ class AlignedCompositor:
             if y is None:
                 return fake
             d = min(float(_P.get("turn_warp_max", 30.0)), max(0.0, (float(y) - float(_P.get("turn_warp_cap", 55.0))) * float(_P.get("turn_warp_gain", 1.0))))
+            if track is not None:                              # the per-frame turn reading shakes a little: smooth the extra turn (it rises and falls the same way)
+                pd = _TURN_D.get(id(track))
+                a = float(_P.get("turn_warp_smooth", 0.5))
+                if pd is not None:
+                    d = pd + a * (d - pd)
+                _TURN_D[id(track)] = d
             if d < 0.5:
                 return fake
             k = np.asarray(getattr(face, "kps", None), np.float32).reshape(-1, 2)
@@ -3950,6 +3957,7 @@ def turn_yaw(img, face):
 
 
 TURNWARP_STATS = {"warped": 0, "deg_sum": 0.0, "max": 0.0}
+_TURN_D = {}             # id(track) -> the smoothed extra turn in degrees
 _TURN_SIGN = {}          # id(track) -> the side a head is turned to (+1 / -1), kept while its 5 points are not trusted (a track allows no new attributes)
 
 

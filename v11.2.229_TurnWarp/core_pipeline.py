@@ -6311,6 +6311,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
             _E.UPRIGHT_STATS[_uk_] = 0
         _E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0)      # v11.2.229
         _E._TURN_SIGN.clear()
+        _E._TURN_D.clear()
         for _sk_ in _E.SIDE_STATS:
             _E.SIDE_STATS[_sk_] = 0
         _ARC_STATS.update(reused=0, frames=0, blocked=0)   # v11.2.203: per job
