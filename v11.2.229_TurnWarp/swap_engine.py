@@ -270,8 +270,10 @@ _P = {
                                      # 3D-landmark model reads such a face 8-15 deg more turned than it is (0 = 11.2.214)
     "turn_contact_hold": 0.5,        # ... and for this long (s) after the faces part
     # v11.2.229 (SDOS-229): the swapped face re-projected as if turned further, so its eyes and lips are drawn at the head's angle
-    "turn_warp": 0,                  # 0 = 11.2.228 (OFF: see verification/angle229/RESULT.md - the re-projection loses the lips at 60-78 deg, so it is not shipped)
+    "turn_warp": 1,                  # 0 = 11.2.228
     "turn_warp_cap": 55.0,           # the swap network draws a face's features as for a head turned at most about this far (deg) ...
+    "turn_warp_keep": 0.85,          # the extra turn is cut back until the share of the lips that is painted is at least this much of what it was without the correction
+    "turn_warp_min_lips": 40.0,      # no distinct lips in the mouth rows (their weighted redness is under this): the picture is left alone
     "turn_warp_smooth": 0.5,         # smoothing of the extra turn from frame to frame (1 = none)
     "turn_warp_gain": 0.75,          # ... each degree the head is turned beyond it is added to the drawn face's turn, times this ...
     "turn_warp_max": 30.0,           # ... but at most this many degrees
@@ -3652,6 +3654,7 @@ class AlignedCompositor:
                                aligned_target=aligned_target,
                                rivals=rivals,
                                frame_wh=(int(orig.shape[1]), int(orig.shape[0])))
+        fake = self._turn_apply(fake, mask, face, M, track)          # v11.2.229 (SDOS-229): the face at the head's own angle, where the paste area is known
         toned = self.colour_match(fake, aligned_target, mask, track=track,
                                   strength=colour_strength)
         # Motion blur belongs HERE, in aligned space: it is a property of the
@@ -3706,8 +3709,6 @@ class AlignedCompositor:
             except Exception as e:
                 log.debug("aligned post-process skipped: %s", e)
 
-        fake = self._turn_fix(fake, face, M, track)           # v11.2.229 (SDOS-229): the face drawn at the head's own angle
-
         if track is not None:
             track.cache_fake(fake, aligned_correction(getattr(face, "kps", None), M, size),
                              frame_ord)
@@ -3717,29 +3718,27 @@ class AlignedCompositor:
                               occlusion_guard=occlusion_guard, rivals=rivals)
         return out, True
 
-    def _turn_fix(self, fake, face, M, track, yaw=None):
-        """v11.2.229 (SDOS-229): the swap network draws the replacement's eyes and lips as for a head turned about turn_warp_cap degrees at most (on a
-        rendered head turned 60-76 deg the painted lips came out 1.3-2.8 times too wide and 6-12 px nearer the middle than the head's own).
-        For a head turned further (the track's smoothed reading, or this detection's own) the face is re-projected by the extra turn."""
+    def _turn_amount(self, face, M, track):
+        """v11.2.229 (SDOS-229): (extra turn in degrees, side +1 / -1) for this frame, or (0, 1). The turn is this frame's own reading (face._turn_yaw_now,
+        set by the pipeline from the geometry record), else the track's, else the detection's; the extra turn is smoothed over frames per track."""
         try:
             if not bool(int(_P.get("turn_warp", 1))):
-                return fake
-            y = yaw                                            # the record's own (the pipeline keeps the turn per frame)
+                return 0.0, 1.0
+            y = getattr(face, "_turn_yaw_now", None)
             if y is None:
                 y = getattr(track, "turn_yaw", None) if track is not None else None
             if y is None:
                 y = getattr(face, "_turn_yaw", None)
             if y is None:
-                return fake
+                return 0.0, 1.0
             d = min(float(_P.get("turn_warp_max", 30.0)), max(0.0, (float(y) - float(_P.get("turn_warp_cap", 55.0))) * float(_P.get("turn_warp_gain", 1.0))))
-            if track is not None:                              # the per-frame turn reading shakes a little: smooth the extra turn (it rises and falls the same way)
+            if track is not None:
                 pd = _TURN_D.get(id(track))
-                a = float(_P.get("turn_warp_smooth", 0.5))
                 if pd is not None:
-                    d = pd + a * (d - pd)
+                    d = pd + float(_P.get("turn_warp_smooth", 0.5)) * (d - pd)
                 _TURN_D[id(track)] = d
             if d < 0.5:
-                return fake
+                return 0.0, 1.0
             k = np.asarray(getattr(face, "kps", None), np.float32).reshape(-1, 2)
             q = k @ np.asarray(M, np.float32)[:, :2].T
             ev = q[1] - q[0]
@@ -3754,10 +3753,38 @@ class AlignedCompositor:
                     _TURN_SIGN[id(track)] = sign
             else:
                 sign = float(prev)                                  # (the 5 points of a head turned far away are not trusted: keep the last side)
-            TURNWARP_STATS["warped"] += 1
-            TURNWARP_STATS["deg_sum"] += d
-            TURNWARP_STATS["max"] = max(TURNWARP_STATS["max"], d)
-            return turn_warp_fake(fake, d, sign)
+            return float(d), float(sign)
+        except Exception as e:
+            log.debug("turn amount skipped: %s", e)
+            return 0.0, 1.0
+
+    def _turn_apply(self, fake, mask, face, M, track):
+        """v11.2.229: the swapped face re-projected by the extra turn - but only as far as it does no harm. Moving the lips toward the head's outline can
+        push them out of the area that is painted (the paste mask), where they are cut off (measured: 2-60 % of the lips' red left at 65-78 deg). So the
+        strongest of a few strengths (1, .75, .5, .3 of the extra turn) that keeps at least turn_warp_keep of the lips' redness INSIDE the mask is used;
+        none keeps it, or there are no distinct lips to judge by: the picture is left exactly as it was (the 11.2.228 picture)."""
+        try:
+            d, sign = self._turn_amount(face, M, track)
+            if d < 0.5:
+                return fake
+            b_in, b_all = _lip_mass(fake, mask)
+            if b_all < float(_P.get("turn_warp_min_lips", 40.0)):
+                TURNWARP_STATS["no_lips"] += 1
+                return fake
+            b_ret = b_in / b_all                                # the share of the lips painted now (11.2.228's picture)
+            keep = float(_P.get("turn_warp_keep", 0.85))
+            for sc in (1.0, 0.75, 0.5, 0.3):
+                cand = turn_warp_fake(fake, d * sc, sign)
+                c_in, c_all = _lip_mass(cand, mask)
+                if c_all > 1e-3 and (c_in / c_all) >= keep * b_ret:        # (the lips get narrower when turned - that is the point; what must not happen is more of them outside the paint)
+                    TURNWARP_STATS["warped"] += 1
+                    TURNWARP_STATS["deg_sum"] += d * sc
+                    TURNWARP_STATS["max"] = max(TURNWARP_STATS["max"], d * sc)
+                    if sc < 0.999:
+                        TURNWARP_STATS["reduced"] += 1
+                    return cand
+            TURNWARP_STATS["dropped"] += 1
+            return fake
         except Exception as e:
             log.debug("turn warp skipped: %s", e)
             return fake
@@ -3956,9 +3983,20 @@ def turn_yaw(img, face):
     return None if r is None else r[0]
 
 
-TURNWARP_STATS = {"warped": 0, "deg_sum": 0.0, "max": 0.0}
+TURNWARP_STATS = {"warped": 0, "deg_sum": 0.0, "max": 0.0, "reduced": 0, "dropped": 0, "no_lips": 0}
 _TURN_D = {}             # id(track) -> the smoothed extra turn in degrees
 _TURN_SIGN = {}          # id(track) -> the side a head is turned to (+1 / -1), kept while its 5 points are not trusted (a track allows no new attributes)
+
+
+def _lip_mass(fake, mask):
+    """v11.2.229: (inside, total): the lips' weighted redness (Lab a* above the mouth rows' median, not a colour threshold, so a pale lip and a red one are
+    both judged) INSIDE the paste mask, and in the whole crop. inside / total is the share of the lips that is painted."""
+    S = int(fake.shape[0])
+    r0, r1 = int(0.58 * S), int(0.86 * S)
+    lab = cv2.cvtColor(np.ascontiguousarray(fake[r0:r1]), cv2.COLOR_BGR2LAB)
+    a = lab[:, :, 1].astype(np.float32)
+    red = np.clip(a - float(np.median(a)) - 6.0, 0.0, None)
+    return float((red * np.asarray(mask, np.float32)[r0:r1]).sum()), float(red.sum())
 
 
 def turn_warp_fake(fake, deg, sign):

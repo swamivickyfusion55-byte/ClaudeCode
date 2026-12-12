@@ -3424,6 +3424,7 @@ def _reuse_one(work, orig, rec, quality, *, rivals=None, cached=None, partners=N
     face._partners = partners            # v11.2.210: the faces touching this one, for the side-view rule of the mask
     face._hid = bool(rec.get("hid"))     # ...and whether its position is the carried one (_HiddenHold)
     face._erase_on = str(quality) in _ERASE_TIERS          # v11.2.214: the mask's cut for an object taken out of the network's input
+    face._turn_yaw_now = rec.get("turn_yaw")             # v11.2.229: this frame's own turn, for the face's re-projection at the paste
     try:
         return comp.reuse(
             work, orig, rec["kps"], face,
@@ -6309,7 +6310,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
             _TURN_STATS[_tk_] = 0
         for _uk_ in getattr(_E, "UPRIGHT_STATS", {}):      # v11.2.215
             _E.UPRIGHT_STATS[_uk_] = 0
-        _E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0)      # v11.2.229
+        _E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0, reduced=0, dropped=0, no_lips=0)      # v11.2.229
         _E._TURN_SIGN.clear()
         _E._TURN_D.clear()
         for _sk_ in _E.SIDE_STATS:
@@ -8581,10 +8582,6 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                                 fake = pf
                         except Exception:
                             pass
-                    try:
-                        fake = comp._turn_fix(fake, face, M, rec.get("track"), yaw=rec.get("turn_yaw"))      # v11.2.229 (SDOS-229): drawn at the head's own angle
-                    except Exception:
-                        pass
                     corr = _E.aligned_correction(rec["kps"], M, int(fake.shape[0]))
                     produced_crops.append((slot, fake, corr))
 
@@ -9079,8 +9076,9 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                          int(_TURN_STATS.get("past", 0)), int(_TURN_STATS.get("frames_given_back", 0)),
                          int(_TURN_STATS.get("frames_partly", 0)), int(_TURN_STATS.get("contact_kept", 0)))
             _tws = getattr(_E, "TURNWARP_STATS", {}) or {}
-            logging.info("TURN-WARP: the swapped face re-projected for a head turned beyond what the swap network draws on %d swaps (mean %.1f deg, most %.1f deg) (SDOS-229)",
-                         int(_tws.get("warped", 0)), float(_tws.get("deg_sum", 0.0)) / max(1, int(_tws.get("warped", 0))), float(_tws.get("max", 0.0)))
+            logging.info("TURN-WARP: the swapped face re-projected for a head turned beyond what the swap network draws on %d paintings (mean %.1f deg, most %.1f deg; %d of them cut back to keep the lips inside the paint, %d left as they were because the lips would be cut off, %d with no distinct lips to judge by) (SDOS-229)",
+                         int(_tws.get("warped", 0)), float(_tws.get("deg_sum", 0.0)) / max(1, int(_tws.get("warped", 0))), float(_tws.get("max", 0.0)),
+                         int(_tws.get("reduced", 0)), int(_tws.get("dropped", 0)), int(_tws.get("no_lips", 0)))
             _us = getattr(_E, "UPRIGHT_STATS", {}) or {}
             logging.info("UPRIGHT: faces lying on their side (or in a wide box) looked at on a picture turned upright %d, read from there %d; "
                          "turns read on the upright picture %d (SDOS-215)", int(_us.get("looked", 0)), int(_us.get("refined", 0)),
