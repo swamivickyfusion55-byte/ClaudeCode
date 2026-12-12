@@ -16,7 +16,7 @@ def pos(im):
     c = im[S // 2, :, 0].astype(float); return float((c * np.arange(S)).sum() / max(1.0, c.sum())), float((c > 100).sum())
 b = bars([cx + 0.3 * R, cx - 0.3 * R])
 def runs(im):
-    row = im[S // 2, :, 0] > 100; out = []; x = 0
+    row = im[100, :, 0] > 100; out = []; x = 0
     while x < S:
         if row[x]:
             y = x
@@ -30,6 +30,8 @@ check("toward +x: the +x bar goes outward toward the silhouette (x = cx + R sin(
 check("toward +x: the other bar moves toward the middle and on (x = cx + R sin(-17.5+20 deg) = 58)", len(r1) == 2 and abs(r1[0][0] - (cx + R * np.sin(np.radians(2.5)))) < 1.5, r1)
 check("toward +x: the bar near the silhouette is foreshortened (its width does not grow)", len(r1) == 2 and r1[1][1] <= r0[1][1])
 check("toward -x: the mirror image (the -x bar goes outward to x = cx - R sin(17.5+20 deg) = 25)", len(r2) == 2 and abs(r2[0][0] - (cx - R * np.sin(np.radians(37.5)))) < 1.5, r2)
+e_row = E.turn_warp_fake(b, 20.0, 1)[40:44, :, 0]
+check("at the eyes' height (row 40 of 128) the face is not moved at all", np.array_equal(e_row, b[40:44, :, 0]))
 check("rows are not moved (a horizontal bar stays)", np.array_equal(E.turn_warp_fake(np.tile((np.arange(S) % 16 < 3)[:, None, None].astype(np.uint8) * 255, (1, S, 3)), 25.0, 1)[:, 5, 0] > 100, (np.arange(S) % 16 < 3)))
 big = np.random.default_rng(1).integers(0, 255, (256, 256, 3)).astype(np.uint8)
 check("a larger crop (a restored 256 face) keeps its size", E.turn_warp_fake(big, 15.0, 1).shape == big.shape)

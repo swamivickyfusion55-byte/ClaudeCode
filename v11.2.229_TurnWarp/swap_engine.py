@@ -276,6 +276,8 @@ _P = {
     "turn_warp_max": 30.0,           # ... but at most this many degrees
     "turn_warp_cx": 0.4375,          # the face's axis in the aligned crop (the ArcFace template's eyes' middle), share of the crop's width
     "turn_warp_r": 0.40,             # the face's half width (the cylinder's radius), share of the crop's width
+    "turn_warp_y0": 0.44,            # the re-projection is none at this height of the crop (the eyes: the network takes them from the head, they are placed right) ...
+    "turn_warp_y1": 0.68,            # ... and full from this height down (the mouth and chin: drawn as for a frontal face), smooth between (share of the height)
     "obj_erase": 1,                  # 0 = 11.2.213
     "obj_erase_p": 0.05,             # the occlusion net's face probability under this = an object (the open mouth's cavity reads 0.1-1.0, a bar 0.00)
     "obj_erase_min": 0.004,          # an object at least this share of the crop (smaller: nothing is changed)
@@ -3714,14 +3716,16 @@ class AlignedCompositor:
                               occlusion_guard=occlusion_guard, rivals=rivals)
         return out, True
 
-    def _turn_fix(self, fake, face, M, track):
+    def _turn_fix(self, fake, face, M, track, yaw=None):
         """v11.2.229 (SDOS-229): the swap network draws the replacement's eyes and lips as for a head turned about turn_warp_cap degrees at most (on a
         rendered head turned 60-76 deg the painted lips came out 1.3-2.8 times too wide and 6-12 px nearer the middle than the head's own).
         For a head turned further (the track's smoothed reading, or this detection's own) the face is re-projected by the extra turn."""
         try:
             if not bool(int(_P.get("turn_warp", 1))):
                 return fake
-            y = getattr(track, "turn_yaw", None) if track is not None else None
+            y = yaw                                            # the record's own (the pipeline keeps the turn per frame)
+            if y is None:
+                y = getattr(track, "turn_yaw", None) if track is not None else None
             if y is None:
                 y = getattr(face, "_turn_yaw", None)
             if y is None:
@@ -3736,11 +3740,11 @@ class AlignedCompositor:
             roll = math.atan2(float(ev[1]), float(ev[0]))
             rel = q[2] - (q[0] + q[1]) * 0.5
             sx = (float(rel[0]) * math.cos(-roll) - float(rel[1]) * math.sin(-roll)) / ed
-            prev = getattr(track, "_turn_sign", None) if track is not None else None
+            prev = _TURN_SIGN.get(id(track)) if track is not None else None
             if abs(sx) >= 0.25 or prev is None:
                 sign = 1.0 if sx >= 0 else -1.0
                 if track is not None and abs(sx) >= 0.25:
-                    track._turn_sign = sign
+                    _TURN_SIGN[id(track)] = sign
             else:
                 sign = float(prev)                                  # (the 5 points of a head turned far away are not trusted: keep the last side)
             TURNWARP_STATS["warped"] += 1
@@ -3946,11 +3950,13 @@ def turn_yaw(img, face):
 
 
 TURNWARP_STATS = {"warped": 0, "deg_sum": 0.0, "max": 0.0}
+_TURN_SIGN = {}          # id(track) -> the side a head is turned to (+1 / -1), kept while its 5 points are not trusted (a track allows no new attributes)
 
 
 def turn_warp_fake(fake, deg, sign):
     """v11.2.229: the swapped face (an aligned square crop of any size, BGR) re-projected as if its head were turned `deg` degrees further, toward
-    the side `sign` (+1 = toward the crop's right). The face is taken as a cylinder about its vertical axis (turn_warp_cx, radius turn_warp_r):
+    the side `sign` (+1 = toward the crop's right), by rows: none at the eyes' height, all from the mouth down (turn_warp_y0 / y1). The face is taken as a
+    cylinder about its vertical axis (turn_warp_cx, radius turn_warp_r):
     a point at angle phi on it is seen at x = cx + R sin(phi); turned by deg it is seen at cx + R sin(phi + deg). Features near the side the face
     turns toward are squeezed together (foreshortened), the ones on the other side move in and spread: the eye and the lips come out narrower, nearer
     the profile, as on the head's own face. Outside the cylinder the crop is left as it is. Rows are not moved."""
@@ -3960,10 +3966,13 @@ def turn_warp_fake(fake, deg, sign):
     x = np.arange(S, dtype=np.float32)
     u = (x - cx) / R
     inside = np.abs(u) <= 1.0
-    phi = np.arcsin(np.clip(u, -1.0, 1.0)) - float(sign) * math.radians(float(deg))
+    # how much of the turn each row gets: none at the eyes' height, all from the mouth down (smoothstep)
+    y0, y1 = float(_P.get("turn_warp_y0", 0.44)), float(_P.get("turn_warp_y1", 0.68))
+    t = np.clip((np.arange(S, dtype=np.float32) / float(S) - y0) / max(1e-3, y1 - y0), 0.0, 1.0)
+    wy = (t * t * (3.0 - 2.0 * t)).astype(np.float32)
+    phi = np.arcsin(np.clip(u, -1.0, 1.0))[None, :] - float(sign) * math.radians(float(deg)) * wy[:, None]
     src = cx + R * np.sin(np.clip(phi, -math.pi / 2.0, math.pi / 2.0))
-    mx = np.where(inside, src, x).astype(np.float32)
-    mx = np.tile(mx[None, :], (S, 1))
+    mx = np.where(inside[None, :], src, x[None, :]).astype(np.float32)
     my = np.tile(np.arange(S, dtype=np.float32)[:, None], (1, S))
     return cv2.remap(fake, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 

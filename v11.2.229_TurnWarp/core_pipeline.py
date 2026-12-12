@@ -1996,6 +1996,7 @@ def _geom_record(face, track, alpha, guard, src, lmk=None):
         # v11.2.213 (SDOS-213): how much of the replacement this head's turn allows (1 = all; 0 = turned beyond what the swap
         # can draw: the person's own face). Applied on top of the paint's own fade, at paint time.
         "turn_w": _turn_w_of(face, track),
+        "turn_yaw": _turn_yaw_of(face, track),      # v11.2.229: the turn itself, for the swapped face's re-projection
         # The last box the detector actually reported for this identity. The
         # smoothed/predicted bbox lags and stalls, so it is useless for asking
         # "was this face on its way out of frame?" - this is not.
@@ -2011,6 +2012,17 @@ def _geom_record(face, track, alpha, guard, src, lmk=None):
         "xid": (None if bool(getattr(face, "predicted", False)) or getattr(face, "_xid", None) is None
                 else float(getattr(face, "_xid"))),
     }
+
+
+def _turn_yaw_of(face, track):
+    """v11.2.229: the head's turn (deg, smoothed on the track, else this detection's own) for a record, or None."""
+    try:
+        y = getattr(track, "turn_yaw", None) if track is not None else None
+        if y is None:
+            y = getattr(face, "_turn_yaw", None)
+        return None if y is None else float(y)
+    except Exception:
+        return None
 
 
 def _turn_w_of(face, track):
@@ -2037,6 +2049,8 @@ def _geom_lerp(a, b, t):
     out["alpha"] = float(a["alpha"] * (1.0 - t) + b["alpha"] * t)
     out["guard"] = float(a["guard"] * (1.0 - t) + b["guard"] * t)
     out["turn_w"] = float(a.get("turn_w", 1.0) * (1.0 - t) + b.get("turn_w", 1.0) * t)      # v11.2.213
+    _ya, _yb = a.get("turn_yaw"), b.get("turn_yaw")                                           # v11.2.229
+    out["turn_yaw"] = (float(_ya * (1.0 - t) + _yb * t) if (_ya is not None and _yb is not None) else (_yb if t >= 0.5 else _ya))
     out["src"] = b["src"] if t >= 0.5 else a["src"]
     out["track"] = b["track"] if t >= 0.5 else a["track"]
     out["det"] = bool(a.get("det")) and bool(b.get("det"))
@@ -6296,6 +6310,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
         for _uk_ in getattr(_E, "UPRIGHT_STATS", {}):      # v11.2.215
             _E.UPRIGHT_STATS[_uk_] = 0
         _E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0)      # v11.2.229
+        _E._TURN_SIGN.clear()
         for _sk_ in _E.SIDE_STATS:
             _E.SIDE_STATS[_sk_] = 0
         _ARC_STATS.update(reused=0, frames=0, blocked=0)   # v11.2.203: per job
@@ -8565,6 +8580,10 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                                 fake = pf
                         except Exception:
                             pass
+                    try:
+                        fake = comp._turn_fix(fake, face, M, rec.get("track"), yaw=rec.get("turn_yaw"))      # v11.2.229 (SDOS-229): drawn at the head's own angle
+                    except Exception:
+                        pass
                     corr = _E.aligned_correction(rec["kps"], M, int(fake.shape[0]))
                     produced_crops.append((slot, fake, corr))
 
