@@ -1,0 +1,14 @@
+Re-check of the extreme-side-face logic (11.2.213 TrueTurn + 11.2.215 Upright) on the latest Space, v11.2.228 (user: "check whether there had been any change").
+
+1. Code: 215 against 228 - swap_engine.py differs in ENGINE_VERSION only; core_pipeline.py in 8 regions, none in the turn / side-face / paste code
+   (the running-inputs helper and health sampler (223), the swap model download retry (228), the job wrapper (223), the 3D hooks and settings (224-226));
+   skin_tone.py identical; config.py: version text and the depth model's address.
+2. Behaviour: make_turn.py clips (the public Lee Perry-Smith head scan; 150 frames; the head turned to 110 deg and back, 66 frames at 80 deg or more),
+   phone-quality copies (turn110deg, turnLdeg), the real job at Ultra, one face, 3D off, on a copy of 215 and on a copy of 228:
+   turn110deg: 150 frames; frames differing 0; mean abs diff 0.0     turnLdeg: 150 frames; frames differing 0; mean abs diff 0.0
+   Share of the visible face changed by the swap, by the head's true turn (both builds the same): 0-45 deg 0.30, 60-70 0.22-0.24, 70-76 0.18, 76-80 0.05-0.06,
+   80-85 0.02-0.03, 85-100 0.00; largest frame-to-frame change of the share 0.08, changes over 0.15: 0 (no flicker between the new face and the old one).
+3. The user's Space log (Space v11.2.227, two part-5 jobs of about 1650 frames): the TURN / UPRIGHT rules are active.
+   job DFD136DD: TURN given back 14 frames, partly 82; person 2 painted on 319 of 1667 frames (LOPSIDED RESULT: #1 98%, #2 19%); ID-WHY not_touching 1671; det_faces_avg 0.40
+   job 72CB4E93: TURN past profile 85, given back 136 frames, partly 273 (409 of 1642 = 25 %); REVERTS 106; person 2 unpainted on 707 frames in about 25 short stretches;
+                 "no Detect-frame reference for person 2" (identified by elimination only)
