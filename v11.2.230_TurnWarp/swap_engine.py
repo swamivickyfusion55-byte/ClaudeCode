@@ -62,7 +62,7 @@ __all__ = [
     "ENGINE_VERSION",
 ]
 
-ENGINE_VERSION = "aequus-1.2.229-turnwarp"
+ENGINE_VERSION = "aequus-1.2.230-turnwarp"
 
 log = logging.getLogger("swamitech.engine")
 

@@ -1,6 +1,6 @@
 # SDOS-229 — TurnWarp: the replacement's lips drawn nearer the head's own angle on a side profile, only where that does no harm
 
-**Pack:** v11.2.229, built on v11.2.228. `swap_engine.py` (the correction and its guard, at the paste), `core_pipeline.py` (the per-frame turn is handed to the paste step; one log line), version strings. No app change (the latest app stays 1.2.75).
+**Pack:** v11.2.229 was withdrawn (it spoiled kisses, SDOS-230); this correction ships as v11.2.230, built on v11.2.228. `swap_engine.py` (the correction and its guard, at the paste), `core_pipeline.py` (the per-frame turn is handed to the paste step; one log line), version strings. No app change (the latest app stays 1.2.75).
 
 **Asked:** "correct the incorrect pasting on side profile where the replacement is pasted at incorrect angle", then "option 3 but with a safe approach of not spoiling what's already good".
 
@@ -29,4 +29,4 @@ Re-projecting the swapped face (a cylinder about the face's axis, rows weighted 
 ## Limits
 - The gain is modest, and on a head whose lips are at the paste mask's edge (turn110deg) it is nil: the guard only keeps the correction from doing harm. Widening the painted area at the head's outline, so the lips can move further, is not built (it would paint over the background there).
 - Calibrated on one synthetic head and two clips, never on the user's footage. The eyes' shape (not their position) is still drawn as for the network's angle.
-- Kisses (two faces in profile) and a frontal clip: see the results appended below.
+- Kisses: the correction is not made on a face touching another (SDOS-230); the kiss and frontal results are in SDOS-230.
