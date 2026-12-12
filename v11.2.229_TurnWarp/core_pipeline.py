@@ -3424,7 +3424,10 @@ def _reuse_one(work, orig, rec, quality, *, rivals=None, cached=None, partners=N
     face._partners = partners            # v11.2.210: the faces touching this one, for the side-view rule of the mask
     face._hid = bool(rec.get("hid"))     # ...and whether its position is the carried one (_HiddenHold)
     face._erase_on = str(quality) in _ERASE_TIERS          # v11.2.214: the mask's cut for an object taken out of the network's input
-    face._turn_yaw_now = rec.get("turn_yaw")             # v11.2.229: this frame's own turn, for the face's re-projection at the paste
+    try:
+        face._turn_yaw_now = rec.get("turn_yaw")         # v11.2.229: this frame's own turn, for the face's re-projection at the paste
+    except Exception:
+        pass
     try:
         return comp.reuse(
             work, orig, rec["kps"], face,

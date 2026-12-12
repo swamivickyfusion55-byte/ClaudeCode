@@ -2019,7 +2019,8 @@ class PredictedFace:
                  "_occlusion_guard", "_frame_shape",
                  "_partners",     # v11.2.210: the other faces touching this one (5 points, outline, in front or not)
                  "_hid",          # v11.2.210: its position is carried by its visible part (core_pipeline._HiddenHold)
-                 "_erase_on")     # v11.2.214: this tier takes an object at the mouth out of the network's input (then the mask's cut for it applies too)
+                 "_erase_on",     # v11.2.214: this tier takes an object at the mouth out of the network's input (then the mask's cut for it applies too)
+                 "_turn_yaw_now")  # v11.2.229: this frame's own head turn (deg), for the face's re-projection at the paste
 
     def __init__(self, bbox, kps, lmk=None, emb=None, det_score=0.5):
         self.bbox = np.asarray(bbox, np.float32).reshape(4).copy()
