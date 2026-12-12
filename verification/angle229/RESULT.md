@@ -1,4 +1,4 @@
-# 11.2.229 TurnWarp - NOT shipped (negative result)
+# 11.2.229 TurnWarp - the first approach (at the swap step) was NOT shipped; a guarded version at the paste step was (see SDOS-229)
 
 Goal: the replacement face is drawn at the wrong angle on a side profile (60-78 deg): the swap network draws the lips frontal (on a rendered head turned 60-76 deg:
 lips 1.3-2.8x too wide, 6-12 px too far toward the middle than the head's own; the eyes are placed right).
