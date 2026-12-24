@@ -208,6 +208,11 @@ _P = {
     # v11.2.210 (SDOS-210) two faces touching, both in side view (a kiss in profile). Both faces fill each face's crop; the
     # occlusion model then takes one or the other as "the face" from frame to frame, and a landmark outline drawn on a side
     # view reaches over the partner. 0 = 11.2.209 exactly.
+    "side_edge_line": 1,            # v11.2.231 (SDOS-231): ... along the faces, at the edge of the one in front (0 = 11.2.210's line across the centres)
+    "side_front_room": 0.08,        # ... the face in front keeps this much room before its outline (nose, lips), share of the crop
+    "side_back_reach": 0.10,        # ... the face behind goes this far past the front one's edge where that one's outline leaves room
+    "side_back_gap": 0.02,          # ... the front face's outline widened by this
+    "side_fill": 0.55,              # the partner's side is this dark (times this face's colour) in the picture the face map is made from
     "contact_side": 1,              # each face is painted on its own side of the line between the two faces only...
     "contact_side_yaw": 0.45,       # ...when both are turned at least this much (the nose's offset in eye distances, as profile_lo)
     "contact_side_soft": 0.03,      # softness of that line (fraction of the crop)
@@ -278,7 +283,7 @@ _P = {
                                      # 3D-landmark model reads such a face 8-15 deg more turned than it is (0 = 11.2.214)
     "turn_contact_hold": 0.5,        # ... and for this long (s) after the faces part
     # v11.2.229 (SDOS-229): the swapped face re-projected as if turned further, so its eyes and lips are drawn at the head's angle
-    "turn_warp": 1,                  # 0 = 11.2.228
+    "turn_warp": 0,                  # 0 = 11.2.228. v11.2.231: OFF - on a real swap at 78-86 deg the mouth was moved out of the paint and vanished (SDOS-231)
     "turn_warp_cap": 55.0,           # the swap network draws a face's features as for a head turned at most about this far (deg) ...
     "turn_warp_keep": 0.85,          # the extra turn is cut back until the share of the lips that is painted is at least this much of what it was without the correction
     "turn_warp_min_lips": 40.0,      # no distinct lips in the mouth rows (their weighted redness is under this): the picture is left alone
@@ -2333,6 +2338,67 @@ def _own_side(kps, pkps, M, size, bias=0.0):
         return None
 
 
+def _facing(k, up):
+    """The way a side-view face looks, across its up direction (unit vector): from the middle of its eyes to its nose."""
+    f = np.asarray(k[2], np.float32) - 0.5 * (np.asarray(k[0], np.float32) + np.asarray(k[1], np.float32))
+    f = f - float(f @ up) * up
+    return f / (float(np.linalg.norm(f)) + 1e-6)
+
+
+def _own_side_edge(kps, lmk, pkps, plmk, M, size, partner_front):
+    """v11.2.231 (SDOS-231): as _own_side, but along the faces. The line of 11.2.210 stood at right angles to the stretch between the two faces' centres: with one
+    head a little higher than the other it tilted and cut diagonally through both faces, a different way on every frame - forehead or chin of each showed the
+    original. Two people kissing in profile are divided by a line that runs the way their faces are upright, where the face IN FRONT ends: that face is not cut
+    at all, the one behind up to that edge, less the front face's own outline (its nose and lips reach over the line)."""
+    try:
+        A = np.asarray(M, np.float32).reshape(2, 3)
+        ap = lambda p: np.asarray(p, np.float32).reshape(-1, 2) @ A[:, :2].T + A[:, 2]
+        a, b, la, lb = ap(kps), ap(pkps), ap(lmk), ap(plmk)
+        up = np.zeros(2, np.float32)
+        for q in (a, b):
+            v = 0.5 * (q[0] + q[1]) - 0.5 * (q[3] + q[4])                        # mouth to eyes
+            up += v / (float(np.linalg.norm(v)) + 1e-6)
+        if float(np.linalg.norm(up)) < 0.6:
+            return None                                                          # (one of them upside down against the other: the old line)
+        up /= float(np.linalg.norm(up))
+        n = _facing(b, up) - _facing(a, up)                                      # from the partner to this face: they look at each other
+        d = la.mean(0) - lb.mean(0)
+        d = d - float(d @ up) * up
+        if float(np.linalg.norm(n)) < 1.0 or float(n @ d) < -0.10 * size * float(np.linalg.norm(n)):
+            n = d                                                                # not facing each other (one kisses the other's cheek from behind): by where they are
+            if float(np.linalg.norm(n)) < 0.03 * size:
+                return None
+        n /= float(np.linalg.norm(n))
+        yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+        along = xx * n[0] + yy * n[1]
+        soft = max(1.0, float(_P.get("contact_side_soft", 0.03)) * size)
+        if not partner_front:
+            edge = float(np.percentile(la @ n, 2)) - float(_P.get("side_front_room", 0.08)) * size
+            return np.clip(0.5 + (along - edge) / (2.0 * soft), 0.0, 1.0).astype(np.float32)
+        edge = float(np.percentile(lb @ n, 97))
+        w = np.clip(0.5 + (along - (edge - float(_P.get("side_back_reach", 0.10)) * size)) / (2.0 * soft), 0.0, 1.0)
+        t0, h = float((lb @ -up).min()), float(np.ptp(lb @ up))                  # the front face's outline, with a forehead
+        fh = lb[(lb @ -up) < t0 + 0.35 * h] + up * 0.32 * h
+        hull = np.zeros((size, size), np.uint8)
+        cv2.fillConvexPoly(hull, cv2.convexHull(np.round(np.vstack([lb, fh])).astype(np.int32)), 255)
+        k = int(max(1, round(float(_P.get("side_back_gap", 0.02)) * size)))
+        hull = cv2.dilate(hull, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1)))
+        g = int(max(3, round(0.04 * size))) | 1
+        return (w * (1.0 - cv2.GaussianBlur(hull.astype(np.float32) / 255.0, (g, g), 0))).astype(np.float32)
+    except Exception:
+        return None
+
+
+def _hide_partner(aligned_bgr, side):
+    """v11.2.231: the crop with the partner's side filled with this face's own mean colour, for the face map: shown both heads, the map takes either for the face."""
+    own = side > 0.6
+    if int(own.sum()) < 200:
+        return aligned_bgr
+    col = np.median(aligned_bgr[own], axis=0) * float(_P.get("side_fill", 0.55))
+    w = side[..., None]
+    return np.clip(aligned_bgr.astype(np.float32) * w + col * (1.0 - w), 0, 255).astype(np.uint8)
+
+
 def profile_mask(aligned_bgr, pts_aligned, size, side=None, track=None):
     """Paint weight for an extreme side view: the visible face's own outline, None when it cannot be built.
 
@@ -2352,7 +2418,7 @@ def profile_mask(aligned_bgr, pts_aligned, size, side=None, track=None):
             d = int(max(1, round(size * 0.04)))
             hm = cv2.dilate(hm, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * d + 1, 2 * d + 1)))
             hull = hm.astype(np.float32) / 255.0
-        m = occ_net_raw(aligned_bgr)
+        m = occ_net_raw(aligned_bgr if side is None or not bool(int(_P.get("side_edge_line", 1))) else _hide_partner(aligned_bgr, side))
         if side is not None and hull is not None:
             own = (hull > 0.5) & (side > 0.5)
             seg = None
@@ -3277,8 +3343,12 @@ class AlignedCompositor:
                         _yp = _yaw_offset(_pk)
                         if _yp is None or _yp < _sy:
                             continue
-                        _w = _own_side(face.kps, _pk, M, size,
-                                       bias=(-1.0 if _pp.get("front") else 1.0) * float(_P.get("contact_side_bias", 0.0)))
+                        _w = None
+                        if bool(int(_P.get("side_edge_line", 1))) and _pp.get("lmk") is not None and getattr(face, "landmark_2d_106", None) is not None:
+                            _w = _own_side_edge(face.kps, face.landmark_2d_106, _pk, _pp.get("lmk"), M, size, bool(_pp.get("front")))      # v11.2.231
+                        if _w is None:
+                            _w = _own_side(face.kps, _pk, M, size,
+                                           bias=(-1.0 if _pp.get("front") else 1.0) * float(_P.get("contact_side_bias", 0.0)))
                         if _w is None:
                             continue
                         _side = _w if _side is None else np.minimum(_side, _w)

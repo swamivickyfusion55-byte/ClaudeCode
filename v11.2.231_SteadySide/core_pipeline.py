@@ -5152,7 +5152,7 @@ class _HiddenHold:
 _HH = _HiddenHold()
 
 
-def _side_flow(prev_bgr, cur_bgr, kps, lmk, mate_prev, mate_cur):
+def _side_flow(prev_bgr, cur_bgr, kps, lmk, mate_prev, mate_cur, in_front=False):
     """v11.2.231 (SDOS-231): how a side-view face touching another moved since the last frame, as a 2x3 similarity, from its own visible pixels only. Unlike _hh_flow:
     nothing on the partner's side of the partner's own foremost edge is used (the nose and lips of a side view stick out of its outline, and their strong corners
     gave this face the partner's motion), and the area reaches back over the ear, which moves with the head and is never covered in a kiss."""
@@ -5183,6 +5183,8 @@ def _side_flow(prev_bgr, cur_bgr, kps, lmk, mate_prev, mate_cur):
         along = (xx / sc + rx0) * n[0] + (yy / sc + ry0) * n[1]
 
         def _edge(m):                                                                # where the partner begins, less room for its nose and lips
+            if in_front:                                                             # (the face in front is covered by nothing: up to its own foremost edge)
+                return float(np.percentile(l @ n, 96)) - 0.04 * w
             return float(np.percentile(np.asarray(m, np.float32).reshape(-1, 2) @ n, 3)) - float(_E._P.get("side_edge", 0.16)) * w
         m = np.zeros(a.shape[:2], np.uint8)
         cv2.fillConvexPoly(m, cv2.convexHull(np.round((P - off) * sc).astype(np.int32)), 255)
@@ -5238,6 +5240,7 @@ class _SideHold:
         self.act = {}
         self.over = {}
         self.last_g = None
+        self.mem, self.stt = {}, {"identity": 0, "seen": 0, "size": 0, "changes": 0}
         self.stats = {"frames": 0, "faces": 0, "flow": 0, "with_partner": 0, "handed": 0, "max_off": 0.0}
 
     @staticmethod
@@ -5271,7 +5274,12 @@ class _SideHold:
         cont = self.last_g == g - 1 and self.prev is not None and not is_cut
         self.last_g = g
         if not cont:
-            self.act = {}
+            self.act, self.mem = {}, {}
+        try:                                         # who is in front, on the detector's own boxes (the covered face's is squeezed: that is what tells)
+            rel = _front_relations(records, g, mem=self.mem, stt=self.stt) if len(records) >= 2 else {}
+        except Exception:
+            rel = {}
+        front = {(a_ if lo else b_) for (a_, b_), lo in rel.items()} - {(b_ if lo else a_) for (a_, b_), lo in rel.items()}
         P = _E._P
         near, apart = float(P.get("side_near", 0.10)), float(P.get("side_apart", 0.18))
         cur = {q: r for q, r in records.items() if r.get("lmk") is not None and r.get("kps") is not None}
@@ -5303,7 +5311,7 @@ class _SideHold:
             A = None
             if cont and m is not None:
                 o_prev = st["mate_lmk"] if st.get("mate_lmk") is not None else cur[m]["lmk"]
-                A = _side_flow(self.prev, frame, st["kps"], st["lmk"], o_prev, cur[m]["lmk"])
+                A = _side_flow(self.prev, frame, st["kps"], st["lmk"], o_prev, cur[m]["lmk"], in_front=q in front)
             c0 = st["kps"].mean(0)
             if A is not None and float(np.linalg.norm(_hh_apply(A, [c0])[0] - c0)) > 0.25 * float(max(8.0, st["bbox"][2] - st["bbox"][0])):
                 A = None
@@ -5340,17 +5348,27 @@ class _SideHold:
                     self._toward(st, r, w)
                 else:
                     st["far"] = 0
-                    om = self.act[m]["kps"] if m in self.act else np.asarray(cur[m]["kps"], np.float32)
-                    n = om.mean(0) - st["kps"].mean(0)
-                    n = n / (float(np.linalg.norm(n)) + 1e-6)                # toward the partner
+                    om = self.act[m]["lmk"] if m in self.act else np.asarray(cur[m]["lmk"], np.float32)
+                    up = 0.5 * (st["kps"][0] + st["kps"][1]) - 0.5 * (st["kps"][3] + st["kps"][4])
+                    up = up / (float(np.linalg.norm(up)) + 1e-6)
+                    pk = self.act[m]["kps"] if m in self.act else np.asarray(cur[m]["kps"], np.float32)
+                    n = _E._facing(st["kps"], up) - _E._facing(pk, up)       # toward the partner: they look at each other (the 5 points of two mouths that meet all but
+                    if float(np.linalg.norm(n)) < 1.0:                       # coincide, so the stretch between them says nothing)
+                        n = om.mean(0) - st["lmk"].mean(0)
+                        n = n - 0.8 * float(n @ up) * up
+                    n = n / (float(np.linalg.norm(n)) + 1e-6)
                     along = float(d @ n)
                     side = d - along * n
                     k_t, k_a, k_s = float(P.get("side_pull", 0.30)), float(P.get("side_pull_away", 0.02)), float(P.get("side_pull_across", 0.06))
                     clear = float(np.clip((gap + 0.02) / 0.10, 0.0, 1.0))    # 1 = still clear of the partner: the reading is whole
                     agree = float(np.clip((0.07 - off) / 0.04, 0.0, 1.0))    # 1 = the reading is where the pixels say: it is whole too (the face in front)
-                    f = max(clear, agree)
+                    f = 1.0 if q in front else max(clear, agree)             # the detector reads the face in front right: nothing covers it
                     ka, ks = k_a + (k_t - k_a) * f, k_s + (k_t - k_s) * f
                     t = n * along * (k_t if along > 0 else ka) + side * ks
+                    # a squeezed reading is at most about a third of a face off: anything beyond that is the carry's own error, and is taken back
+                    over = off - float(P.get("side_max_off", 0.34))
+                    if over > 0.0:
+                        t = t + d / (off + 1e-6) * min(over, 0.10)
                     self._move(st, np.float32([[1, 0, t[0]], [0, 1, t[1]]]))
                     if f > 0.0:
                         self._toward(st, r, 0.25 * f, centre=False)          # size and shape from a whole reading only
@@ -9224,7 +9242,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                         # v11.2.176: steady front / behind (v11.2.210: decided on the job's own geometry, as before - not
                         # on the carried position of a hidden face)
                         _FRONT_NOW.update(_front_relations(
-                            _records_raw(g) if (_hh_on and int(g) in _HH.over) else records, g))
+                            _records_raw(g) if ((_hh_on and int(g) in _HH.over) or (_sh_on and int(g) in _SH.over)) else records, g))
                 except Exception as _fe:
                     _FRONT_NOW.clear()
                     logging.debug("front order skipped: %s", _fe)
