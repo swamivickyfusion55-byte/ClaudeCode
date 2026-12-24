@@ -208,6 +208,8 @@ if hasattr(cp, "_timeline_strip"):
     def _tl_wrap(tl, fps, nslots, bucket_sec=2.0):
         json.dump(list(tl), open(WORK + "/tl.json", "w")); return _orig_tl(tl, fps, nslots, bucket_sec)
     cp._timeline_strip = _tl_wrap
+if os.environ.get("BENCH_PLUGIN"):            # v11.2.231: a trace script run with this module's names (cp, swap_engine, WORK, KW)
+    exec(compile(open(os.environ["BENCH_PLUGIN"]).read(), os.environ["BENCH_PLUGIN"], "exec"), globals())
 t_load = time.perf_counter(); cp._load(prefer_gpu=False); t_load = time.perf_counter() - t_load
 # v11.2.99: emulate the detector losing faces while two faces are in contact (a kiss): DROP_CONTACT=b drops the right-hand
 # face, =both drops both, on full-frame detector calls k of each contact run with lo <= k % per < hi (DROP_RUN="lo:hi:per");
