@@ -1,4 +1,4 @@
-# SDOS-233 — FastSwap: the same picture in about 28 % less time
+# SDOS-233 — FastSwap: the same picture in about 20-28 % less time
 
 **Pack:** v11.2.233, built on v11.2.232. New `fast_swap.py`; one call in `core_pipeline.py`; version strings. No app change (latest app 1.2.75), no new library.
 
@@ -19,11 +19,14 @@ the spot; it is used only if every value agrees within a tenth of a grey step an
 |---|---|---|
 | swap step in a job, per face | 1812 ms | 989 ms |
 | 50-frame two-person job, with GPEN | 286 s | 230 s (of which 25-30 s one-time preparation) |
+| the same with another job running beside it | 297 s | 267 s (of which 32 s preparation) |
 | real face crops, 8-bit values that differ | - | 9 of 294912, by 1 grey step |
 | paint masks of the finished job | - | identical (100 masks) |
 | peak memory of the job | - | 8.6 GB (about 2.4 GB more) |
 
-@@CONTROL@@
+Control: two runs of 11.2.232 are not the same video either, because the film grain is random: inside the faces they differ by 1.3 grey steps on average (frames 20-50). 11.2.233
+against 11.2.232 differs by the same 1.3 there, with no shift in brightness (0.00). The gain depends on memory speed: smaller on a busy machine.
+
 `unit233.py`: 18 checks pass (switched off, little memory, no disk, damaged or cut-off file, not quicker: the original network stays every time).
 
 ## Looked at and not used
