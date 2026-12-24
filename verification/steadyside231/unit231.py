@@ -62,7 +62,18 @@ check("a moving profile with a stray reading every 6th frame: the replacement ne
 w = run([rec(70, 1, .6)] * 40 + [rec(85, 4.5, .47)] * 40 + [rec(70, 1, .6)] * 40); ch = np.abs(np.diff(w))
 check("a real turn away and back: one fade out, one fade in, no step over 0.2", w[55:65].max() == 0 and w[0] == 1 and w[-1] == 1 and ch.max() < 0.2 and abs(ch.sum() - 2) < 1e-6, (round(ch.max(), 2), round(ch.sum(), 2)))
 w = run([rec(85, 4.5, .47)] * 80, stay=lambda g: g >= 40); check("touching another face: the replacement comes back by the fade and stays", w[30] == 0 and w[-1] == 1 and np.abs(np.diff(w)).max() < 0.2)
-# --- the correction's strength
+# --- the line between two side-view faces
+prof = lambda x, y, dr, h=60.0: np.float32([[x - dr * 14, y - 22], [x - dr * 4, y - 22], [x + dr * 8, y], [x - dr * 8, y + 22], [x - dr * 2, y + 22]])      # dr +1 looks to the right
+outl = lambda x, y, dr: np.float32([[x + dr * (4 if abs(t) < 24 else 0) - dr * u, y + t] for t in range(-30, 41, 5) for u in (0, 20, 45)])
+I = np.float32([[1, 0, 0], [0, 1, 0]])
+for dy in (-14, 0, 14):
+    ka, la, kb, lb = prof(60, 60, 1), outl(60, 60, 1), prof(66, 60 + dy, -1), outl(66, 60 + dy, -1)
+    wf = E._own_side_edge(kb, lb, ka, la, I, 128, False); wb = E._own_side_edge(ka, la, kb, lb, I, 128, True)
+    col = lambda w, x: w[35:90, x]; tilt = [int(np.argmax(wf[r] > .5)) for r in range(35, 91, 5)]
+    check("heads %+d px in height: the line runs along the faces (not tilted), the front face whole, the one behind up to it" % dy, wf is not None and wb is not None and max(tilt) - min(tilt) <= 1 and wf[40:90, 72:105].min() > .95 and wb[45:80, 20:45].min() > .95 and wb[45:80, 85:].max() < .05, (min(tilt), max(tilt)))
+check("the side-profile correction of 11.2.230 is off", int(E._P["turn_warp"]) == 0)
+# --- the correction's strength (kept in the engine, off)
+E._P["turn_warp"] = 1
 S = 128; cx, R = .4375 * S, .40 * S; f = np.full((S, S, 3), (120, 150, 200), np.uint8); f[95:105, int(cx + .25 * R):int(cx + .55 * R)] = (60, 40, 190); wide = np.ones((S, S), np.float32); cut = wide.copy(); cut[:, int(cx + .62 * R):] = 0
 class Tr: turn_yaw = 72.0
 class Fc: kps = np.float32([[38.3, 51.7], [73.5, 51.5], [70.0, 72.0], [41.5, 92.4], [70.7, 92.2]]); _turn_yaw = None; _turn_yaw_now = 72.0; _partners = None
