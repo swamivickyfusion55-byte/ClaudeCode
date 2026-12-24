@@ -28,7 +28,7 @@ while True:
     ok, f = cap.read(); i += 1
     if not ok: break
     if i in DET: q = DET[i]
-    else: fs = fa.get(f); q = DET[i] = max(fs, key=lambda q: q.det_score) if fs else None
+    else: fs = fa.get(f); q = max(fs, key=lambda q: q.det_score) if fs else None; q = DET[i] = types.SimpleNamespace(bbox=np.array(q.bbox), kps=np.array(q.kps), landmark_2d_106=np.array(q.landmark_2d_106)) if q is not None else None
     if q is None: continue
     M = E.estimate_norm(q.kps, 128); al = cv2.warpAffine(f, M, (128, 128), borderMode=cv2.BORDER_REPLICATE); fw = (f.shape[1], f.shape[0])
     face = E.PredictedFace(q.bbox, q.kps, q.landmark_2d_106, None, .7); face._track = tr; face._erase_on = True; pts = E._landmarks_to_aligned(q.landmark_2d_106, M, 128)

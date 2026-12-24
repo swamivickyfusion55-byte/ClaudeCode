@@ -12,7 +12,7 @@ for n in ast.parse(src).body:
         try: exec("".join(L[(n.decorator_list[0].lineno if getattr(n, "decorator_list", None) else n.lineno) - 1:n.end_lineno]), ns)
         except Exception as e: pass
 for a in sys.argv[4:]:
-    if "=" in a and not a.startswith("dump"): k, v = a.split("="); E._P[k] = float(v)
+    if "=" in a and not a.startswith(("dump", "swap")): k, v = a.split("="); E._P[k] = float(v)
 import glob; E.occ_net_load((glob.glob('/tmp/claude-0/s/646435861116/scratchpad/models/**/xseg_2.onnx', recursive=True) + [''])[0], threads=4)
 S = pickle.load(open(PK, "rb")); G = np.load(CLIP[:-4] + "_gt.npz"); K, A = G["kps"], G["a"]; cap = cv2.VideoCapture(CLIP); fr = {}; i = 0
 while True:
@@ -20,7 +20,7 @@ while True:
     if not ok: break
     fr[i] = f; i += 1
 lo, hi = S[0][0], S[-1][0]; first = next((g for g, r, _ in S if g > 40), 41); comp = E.AlignedCompositor.__new__(E.AlignedCompositor); tr = {0: E.TrackState(0), 1: E.TrackState(1)}
-H = ns["_SideHold"](); C = {0: [], 1: []}; Q = {0: [], 1: []}; dump = {}; want = next((a[5:] for a in sys.argv if a.startswith("dump=")), ""); want = [int(x) for x in want.split(",") if x]; flips = 0; last = None
+H = ns["_SideHold"](); SW = "swap=1" in sys.argv; C = {0: [], 1: []}; Q = {0: [], 1: []}; dump = {}; want = next((a[5:] for a in sys.argv if a.startswith("dump=")), ""); want = [int(x) for x in want.split(",") if x]; flips = 0; last = None
 for g, recs, cut in S:
     if g not in fr: continue
     H.step(g, fr[g], recs, is_cut=cut)
@@ -34,7 +34,7 @@ for g, recs, cut in S:
         M = E.estimate_norm(r["kps"], 128); al = cv2.warpAffine(f, M, (128, 128), borderMode=cv2.BORDER_REPLICATE)
         m = comp.build_mask(face, M, 128, track=tr[q], occlusion_guard=0.9, aligned_target=al, rivals=ns["_rival_landmarks"](rec, q), frame_wh=(f.shape[1], f.shape[0]))
         w = cv2.warpAffine(m, cv2.invertAffineTransform(M) * 0.5, (640, 360)); vz = [cv2.erode((A[g][h] > 200).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=3) > 0 for h in (0, 1)]
-        C[q].append((g, w[vz[q]].mean(), w[vz[1 - q]].mean())); Q[q].append(w.max())
+        hd = 1 - q if SW else q; C[hd].append((g, w[vz[hd]].mean(), w[vz[1 - hd]].mean())); Q[hd].append(w.max())
         if g in want: dump[(g, q)] = (al, m)
 for q in C:
     c = np.array(C[q]); d = np.abs(np.diff(c[:, 1])); print("head %s: cover mean %.2f lowest %.2f | under 0.5 on %d of %d | largest one-frame change %.2f, sum %.1f | on the other's face mean %.3f worst %.2f" % ("AB"[q], c[:, 1].mean(), c[:, 1].min(), (c[:, 1] < .5).sum(), len(c), d.max(), d.sum(), c[:, 2].mean(), c[:, 2].max()))

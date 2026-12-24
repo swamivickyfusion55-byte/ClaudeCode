@@ -1142,6 +1142,7 @@ def _reset_job_counters():
     try:
         _E.OCCNET_STATS.update({"frames": 0, "cut_frames": 0, "cut_area_sum": 0.0, "ms": 0.0, "wide": 0, "held": 0})
         _E.ERASE_STATS.update({"frames": 0, "erased": 0, "area_sum": 0.0, "ms": 0.0, "cut": 0})          # v11.2.214
+        _E.MOUTH_STATS.update({"own": 0, "looks": 0})                                                    # v11.2.232
     except Exception:
         pass
     try:
@@ -4568,7 +4569,8 @@ def _partner_info(records, slot):
         if _bbox_iou(me["bbox"], r2["bbox"]) < 0.06:
             # v11.2.231: two side views carried together (_SideHold) touch until they are apart: their boxes overlap by about this much all through a kiss, and
             # the side rule went on and off with it
-            if not (me.get("side_held") and r2.get("side_held") and _SideHold._gap(me["bbox"], r2["bbox"]) < 0.03):
+            # v11.2.232: ... and, for the moment they part, while the other head is still in this face's crop (the object cut took it for something in front of the face)
+            if not all(q.get("side_held") or q.get("side_near") for q in (me, r2)) or _SideHold._gap(me["bbox"], r2["bbox"]) >= float(_E._P.get("side_part_gap", 0.35)):
                 continue
         out.append({"kps": r2["kps"], "lmk": r2.get("lmk"), "front": id(r2.get("lmk")) in front})
     return out
@@ -5243,6 +5245,7 @@ class _SideHold:
         self.prev = None
         self.act = {}
         self.over = {}
+        self.parted, self.near = {}, {}              # v11.2.232: slot -> the frame its carry was handed back; frame -> the slots that parted a moment ago
         self.last_g = None
         self.mem, self.stt = {}, {"identity": 0, "seen": 0, "size": 0, "changes": 0}
         self.rest = {}                               # v11.2.232: slot -> the frame until which it is not carried again after the carry was wrong
@@ -5253,6 +5256,10 @@ class _SideHold:
         return bool(int(_E._P.get("side_hold", 1) or 0))
 
     def apply(self, records, g):
+        for slot in self.near.get(int(g), ()):
+            r = records.get(slot)
+            if r is not None:
+                records[slot] = dict(r, side_near=True)
         ov = self.over.get(int(g))
         if ov:
             for slot, (kps, bbox, lmk) in ov.items():
@@ -5279,7 +5286,7 @@ class _SideHold:
         cont = self.last_g == g - 1 and self.prev is not None and not is_cut
         self.last_g = g
         if not cont:
-            self.act, self.mem, self.rest = {}, {}, {}
+            self.act, self.mem, self.rest, self.parted = {}, {}, {}, {}
         try:                                         # who is in front, on the detector's own boxes (the covered face's is squeezed: that is what tells)
             rel = _front_relations(records, g, mem=self.mem, stt=self.stt) if len(records) >= 2 else {}
         except Exception:
@@ -5306,7 +5313,7 @@ class _SideHold:
             if st is None:
                 if g < self.rest.get(q, -1):
                     continue
-                yo, ym = _E._yaw_offset(r["kps"]), (None if m is None else _E._yaw_offset(cur[m]["kps"]))
+                yo, ym = _E._side_offset(r["kps"]), (None if m is None else _E._side_offset(cur[m]["kps"]))
                 if not (m is not None and gap < near and r.get("det") and yo is not None and yo >= yaw_min and ((ym is not None and ym >= yaw_min) or m in self.act)):
                     continue
                 self.act[q] = dict(kps=np.asarray(r["kps"], np.float32).copy(), lmk=np.asarray(r["lmk"], np.float32).copy(), bbox=np.asarray(r["bbox"], np.float32).copy(),
@@ -5360,6 +5367,7 @@ class _SideHold:
                     w = 0.25 + 0.15 * st["far"]                              # clear of the partner: back onto the detector within a few frames
                     if w >= 1.0:
                         del self.act[q]
+                        self.parted[q] = g
                         self.stats["handed"] += 1
                         continue
                     self._toward(st, r, w)
@@ -5409,10 +5417,14 @@ class _SideHold:
         if out:
             self.over[g] = out
             self.stats["frames"] += 1
+        nr = {q for q, k in self.parted.items() if q not in out and g - k <= int(P.get("side_part_frames", 45))}
+        if nr:
+            self.near[g] = nr
         self.prev = frame
         if len(self.over) > 1200:
             for k_ in sorted(self.over)[:-600]:
                 del self.over[k_]
+                self.near.pop(k_, None)
 
     @staticmethod
     def _move(st, A):
@@ -9492,6 +9504,8 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                     int(_hs.get("frames", 0)), int(_hs.get("entered", 0)), int(_hs.get("ref", 0)),
                     int(_hs.get("coast", 0)), int(_hs.get("handed", 0)), int(_hs.get("lost", 0)), int(_hs.get("jumped", 0)),
                     int(_E.SIDE_STATS.get("frames", 0)), int(_E.SIDE_STATS.get("held", 0)), int(_E.SIDE_STATS.get("outline", 0)))
+            _ms = _E.MOUTH_STATS
+            logging.info("OPEN MOUTH: the person's own open mouth, taken for an object by the occlusion net, was kept as face on %d of %d looks (SDOS-232)", _ms["own"], _ms["looks"])
             _es = _E.ERASE_STATS
             logging.info("ERASE: an object at the mouth or chin was taken out of the swap's input (so the lips are drawn behind it, not around "
                          "it) on %d of %d face-frames looked at (mean %.1f%% of the face crop); %.0f ms per face-frame looked at; the paste left it "

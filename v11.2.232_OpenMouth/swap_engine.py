@@ -62,7 +62,7 @@ __all__ = [
     "ENGINE_VERSION",
 ]
 
-ENGINE_VERSION = "aequus-1.2.231-steadyside"
+ENGINE_VERSION = "aequus-1.2.232-openmouth"
 
 log = logging.getLogger("swamitech.engine")
 
@@ -297,6 +297,7 @@ _P = {
     "turn_warp_r": 0.40,             # the face's half width (the cylinder's radius), share of the crop's width
     "turn_warp_y0": 0.44,            # the re-projection is none at this height of the crop (the eyes: the network takes them from the head, they are placed right) ...
     "turn_warp_y1": 0.68,            # ... and full from this height down (the mouth and chin: drawn as for a frontal face), smooth between (share of the height)
+    "side_steady": 1,                # v11.2.232 (SDOS-232): a full profile reads as a side view on every frame (_side_offset; 0 = 11.2.231)
     "own_mouth": 1,                  # v11.2.232 (SDOS-232): the person's own open mouth is face, not an object in front of it (0 = 11.2.231)
     "own_mouth_low": 0.09,           # ... the lips' outline is taken this much lower (share of the face outline's height: it lags behind a wide open mouth) ...
     "own_mouth_pad": 0.05,           # ... and this much wider
@@ -2156,15 +2157,16 @@ def occ_net_raw(aligned_bgr, cache=True):
     return m
 
 
-MOUTH_STATS = {"frames": 0, "own": 0, "looks": 0}
+MOUTH_STATS = {"own": 0, "looks": 0}
 
 
 def _mouth_is_face(m, pts_aligned, size):
     """v11.2.232 (SDOS-232): the occlusion net's face map with the person's OWN open mouth put back as face. The net calls the dark inside of an open mouth, the teeth and
     the tongue "not face", and the uncertainty spreads over the lower lip and the corner of the mouth: they were cut out of the paint, so the footage's own mouth showed
     beside the lower lip the swap had drawn at another height - a second ridge that came and went with the net's answer. An object is told from a mouth by the same map:
-    an object (food, a hand, a cup) is solidly certain (0.00) and goes on OUTSIDE the lips; and out of the face, in one piece; an empty mouth is an uncertain spot
-    between them, an island. A piece that touches the mouth, has next to nothing certain outside it and no certain way out of the face is the mouth. Returns the map itself when there is nothing to put back."""
+    an object (food, a hand, a cup) is solidly certain (0.00) and goes on in one piece OUTSIDE the lips and out of the face; an empty mouth is an uncertain spot between the
+    lips, an island. A piece that touches the mouth, has next to nothing certain outside it and no certain way out of the face is the mouth. Returns the map itself when
+    there is nothing to put back."""
     try:
         if m is None or pts_aligned is None or not bool(int(_P.get("own_mouth", 1))):
             return m
@@ -2342,6 +2344,31 @@ def _yaw_offset(kps):
         return None
 
 
+def _side_offset(kps):
+    """v11.2.232 (SDOS-232): _yaw_offset for the question "is this a side view?", steady in full profile. There the two eye points all but coincide, so the line through them
+    - which _yaw_offset takes the head's tilt from - points anywhere: between two frames of the same profile the offset read 0.84, 0.24, 0.82, and for that frame the face was
+    not a side view (the profile mask and the rule for two kissing faces went off, the original showed). Eyes closer together than a third of the eye-to-mouth
+    height, with the nose well out to the side of the line from eyes to mouth, are a profile whatever their line says: at least 0.9."""
+    h = _yaw_offset(kps)
+    try:
+        if h is None or h >= 0.9 or not bool(int(_P.get("side_steady", 1))):
+            return h
+        k = np.asarray(kps, np.float32).reshape(-1, 2)
+        em, mm = 0.5 * (k[0] + k[1]), 0.5 * (k[3] + k[4])
+        up = em - mm
+        v = float(np.linalg.norm(up))
+        if v < 4.0:
+            return h
+        up = up / v
+        d = k[2] - em
+        lat = abs(float(d[0] * up[1] - d[1] * up[0])) / v
+        if float(np.linalg.norm(k[1] - k[0])) / v < 0.33 and lat > 0.30:
+            return 0.9
+        return h
+    except Exception:
+        return h
+
+
 def profile_weight(kps):
     """0 for any pose up to about 45 deg of yaw, rising to 1 at about 55-60 deg (calibrated on AFLW2000's true yaw).
 
@@ -2360,6 +2387,8 @@ def profile_weight(kps):
         c, s = math.cos(-roll), math.sin(-roll)
         rel = nose - (le + re) * 0.5
         h = abs(float(rel[0] * c - rel[1] * s)) / ed
+        if h < 0.9:
+            h = max(h, float(_side_offset(kps) or 0.0))              # v11.2.232: steady in full profile
         lo, hi = float(_P.get("profile_lo", 0.45)), float(_P.get("profile_hi", 0.70))
         if h <= lo:
             return 0.0
@@ -3177,7 +3206,7 @@ class AlignedCompositor:
             lmk, kps = getattr(face, "landmark_2d_106", None), getattr(face, "kps", None)
             if lmk is None or kps is None or rivals or getattr(face, "_partners", None):
                 return work                                   # (two faces in contact: the contact rules decide)
-            yo = _yaw_offset(kps)
+            yo = _side_offset(kps)
             if yo is None or yo >= float(_P.get("obj_erase_yaw", 0.60)):
                 return work                                   # (a turned face: the profile mask decides)
             prev = bool(getattr(track, "erase_prev", False)) if track is not None else False
@@ -3408,12 +3437,12 @@ class AlignedCompositor:
         _partners = getattr(face, "_partners", None)
         if _partners and float(_P.get("contact_side", 0) or 0) > 0:
             _sy = float(_P.get("contact_side_yaw", 0.45))
-            _yo0 = _yaw_offset(getattr(face, "kps", None))
+            _yo0 = _side_offset(getattr(face, "kps", None))
             if _yo0 is not None and _yo0 >= _sy:
                 for _pp in _partners:
                     try:
                         _pk = _pp.get("kps")
-                        _yp = _yaw_offset(_pk)
+                        _yp = _side_offset(_pk)
                         if _yp is None or _yp < _sy:
                             continue
                         _w = None
@@ -3496,7 +3525,7 @@ class AlignedCompositor:
             # v11.2.206: the wide cut stands aside where 11.2.205's own rules decide - two faces in contact (the rival cut
             # decides front and behind) and a turned face (over ~35 deg the outline reaches past the face, where the model
             # rightly sees no face)
-            _yo = _yaw_offset(getattr(face, "kps", None))
+            _yo = _side_offset(getattr(face, "kps", None))
             _wide_now = _wide and not rivals and _yo is not None and _yo < float(_P.get("occ_net_wide_yaw", 0.34))
             if track is not None and (_wide_now or float(_P.get("occ_net_hold_core", 0.0) or 0.0) > 0.0):
                 _pv = getattr(track, "occn_keep", None)
@@ -3619,7 +3648,7 @@ class AlignedCompositor:
                 and float(_P.get("obj_erase", 0.0) or 0.0) > 0.0 and float(_P.get("obj_erase_cut", 0.0) or 0.0) > 0.0
                 and float(_P.get("occ_net", 0.0) or 0.0) > 0.0 and _OCCNET.get("sess") is not None):
             try:
-                _yoe = _yaw_offset(getattr(face, "kps", None))
+                _yoe = _side_offset(getattr(face, "kps", None))
                 if _yoe is not None and _yoe < float(_P.get("obj_erase_yaw", 0.60)):
                     _er = object_erase_mask(aligned_target, pts, size, M=M, frame_wh=frame_wh, cache=True,
                                             dilate=float(_P.get("obj_erase_cut_dilate", 0.01)))
