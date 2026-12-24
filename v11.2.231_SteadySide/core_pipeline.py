@@ -4562,7 +4562,10 @@ def _partner_info(records, slot):
         if s2 == slot or r2 is None or r2.get("kps") is None:
             continue
         if _bbox_iou(me["bbox"], r2["bbox"]) < 0.06:
-            continue
+            # v11.2.231: two side views carried together (_SideHold) touch until they are apart: their boxes overlap by about this much all through a kiss, and
+            # the side rule went on and off with it
+            if not (me.get("side_held") and r2.get("side_held") and _SideHold._gap(me["bbox"], r2["bbox"]) < 0.03):
+                continue
         out.append({"kps": r2["kps"], "lmk": r2.get("lmk"), "front": id(r2.get("lmk")) in front})
     return out
 
@@ -5149,6 +5152,72 @@ class _HiddenHold:
 _HH = _HiddenHold()
 
 
+def _side_flow(prev_bgr, cur_bgr, kps, lmk, mate_prev, mate_cur):
+    """v11.2.231 (SDOS-231): how a side-view face touching another moved since the last frame, as a 2x3 similarity, from its own visible pixels only. Unlike _hh_flow:
+    nothing on the partner's side of the partner's own foremost edge is used (the nose and lips of a side view stick out of its outline, and their strong corners
+    gave this face the partner's motion), and the area reaches back over the ear, which moves with the head and is never covered in a kiss."""
+    try:
+        l = np.asarray(lmk, np.float32).reshape(-1, 2)
+        n = np.asarray(mate_prev, np.float32).reshape(-1, 2).mean(0) - l.mean(0)
+        n = n / (float(np.linalg.norm(n)) + 1e-6)                                    # toward the partner
+        x0, y0 = l.min(0)
+        x1, y1 = l.max(0)
+        w = float(max(x1 - x0, y1 - y0))
+        if w < 24.0:
+            return None
+        P = np.vstack([_hh_head(l), _hh_head(l) - n * 0.38 * w])                     # the face, its forehead, and the head behind it
+        H, W = prev_bgr.shape[:2]
+        pad = 0.12 * w
+        rx0, ry0 = int(max(0, P[:, 0].min() - pad)), int(max(0, P[:, 1].min() - pad))
+        rx1, ry1 = int(min(W, P[:, 0].max() + pad)), int(min(H, P[:, 1].max() + pad))
+        if rx1 - rx0 < 24 or ry1 - ry0 < 24 or cur_bgr.shape[:2] != (H, W):
+            return None
+        sc = float(min(1.0, 260.0 / w))
+        a = cv2.cvtColor(prev_bgr[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2GRAY)
+        b = cv2.cvtColor(cur_bgr[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2GRAY)
+        if sc < 1.0:
+            a = cv2.resize(a, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA)
+            b = cv2.resize(b, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA)
+        off = np.float32([rx0, ry0])
+        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32)
+        along = (xx / sc + rx0) * n[0] + (yy / sc + ry0) * n[1]
+
+        def _edge(m):                                                                # where the partner begins, less room for its nose and lips
+            return float(np.percentile(np.asarray(m, np.float32).reshape(-1, 2) @ n, 3)) - float(_E._P.get("side_edge", 0.16)) * w
+        m = np.zeros(a.shape[:2], np.uint8)
+        cv2.fillConvexPoly(m, cv2.convexHull(np.round((P - off) * sc).astype(np.int32)), 255)
+        m[along > _edge(mate_prev)] = 0
+        m = cv2.erode(m, np.ones((5, 5), np.uint8))
+        if int((m > 0).sum()) < 150:
+            return None
+        p0 = cv2.goodFeaturesToTrack(a, maxCorners=220, qualityLevel=0.008, minDistance=5, mask=m, blockSize=5)
+        if p0 is None or len(p0) < 12:
+            return None
+        lk = dict(winSize=(17, 17), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, 0.03))
+        p1, st1, _ = cv2.calcOpticalFlowPyrLK(a, b, p0, None, **lk)
+        p0r, st2, _ = cv2.calcOpticalFlowPyrLK(b, a, p1, None, **lk)
+        q0, q1 = p0.reshape(-1, 2), p1.reshape(-1, 2)
+        good = (st1.ravel() == 1) & (st2.ravel() == 1) & (np.linalg.norm(q0 - p0r.reshape(-1, 2), axis=1) < 1.0)
+        good &= ((q1 / sc + off) @ n) < _edge(mate_cur) + 0.04 * w
+        if int(good.sum()) < 10:
+            return None
+        q0, q1 = q0[good], q1[good]
+        A, inl = cv2.estimateAffinePartial2D(q0, q1, method=cv2.RANSAC, ransacReprojThreshold=1.5, maxIters=400, confidence=0.99)
+        if A is None or inl is None or int(inl.sum()) < max(8, int(0.4 * len(q0))):
+            return None
+        inl = inl.ravel().astype(bool)
+        A = _hh_sim_fit(q0[inl], q1[inl]).astype(np.float64)
+        s_, rot = float(np.hypot(A[0, 0], A[1, 0])), float(np.degrees(np.arctan2(A[1, 0], A[0, 0])))
+        if float(q0[inl].std(axis=0).max()) < 0.07 * w * sc or abs(s_ - 1.0) > 0.04 or abs(rot) > 4.0:
+            t = np.median(q1[inl] - q0[inl], axis=0)
+            A = np.array([[1.0, 0.0, t[0]], [0.0, 1.0, t[1]]])
+        Al = A[:, :2]
+        return np.hstack([Al, (A[:, 2] / sc + off - Al @ off).reshape(2, 1)]).astype(np.float32)
+    except Exception as e:
+        logging.debug("side-view flow skipped: %s", e)
+        return None
+
+
 class _SideHold:
     """v11.2.231 (SDOS-231): where two faces in side view are while they touch (a kiss in profile).
 
@@ -5157,7 +5226,7 @@ class _SideHold:
     ear, shook, and left the mouth and nose showing the original. _HiddenHold does not take side-view pairs (a side view's outline is no cover).
 
     From just before the faces touch until they are apart again each face is carried by the motion of its OWN visible pixels from frame to frame (_hh_flow, the
-    partner's head left out). The detector corrects it, but a correction that points away from the partner - the way a squeezed reading errs - counts for almost
+    partner's head left out, _side_flow). The detector corrects it, but a correction that points away from the partner - the way a squeezed reading errs - counts for almost
     nothing; one toward the partner, and any while the face is still clear of the partner, counts in full. A face in front is read right by the detector and so
     simply stays with it. If the pixels cannot be followed the face moves with its partner: heads that touch move together."""
 
@@ -5231,9 +5300,10 @@ class _SideHold:
             if q not in cur or st.pop("new", False):
                 continue
             m = mate.get(q, (9.0, None))[1]
-            o_now = [self.act[m]["lmk"] if m in self.act else cur[m]["lmk"]] if m is not None else []
-            o_prev = [st["mate_lmk"]] if st.get("mate_lmk") is not None else o_now
-            A, kind = _hh_flow(self.prev, frame, st["kps"], st["lmk"], o_prev, o_now) if cont else (None, None)
+            A = None
+            if cont and m is not None:
+                o_prev = st["mate_lmk"] if st.get("mate_lmk") is not None else cur[m]["lmk"]
+                A = _side_flow(self.prev, frame, st["kps"], st["lmk"], o_prev, cur[m]["lmk"])
             c0 = st["kps"].mean(0)
             if A is not None and float(np.linalg.norm(_hh_apply(A, [c0])[0] - c0)) > 0.25 * float(max(8.0, st["bbox"][2] - st["bbox"][0])):
                 A = None
