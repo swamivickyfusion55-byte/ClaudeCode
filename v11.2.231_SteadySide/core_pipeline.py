@@ -5149,6 +5149,182 @@ class _HiddenHold:
 _HH = _HiddenHold()
 
 
+class _SideHold:
+    """v11.2.231 (SDOS-231): where two faces in side view are while they touch (a kiss in profile).
+
+    Measured on two rendered heads kissing in profile (stages.py): the detector fits a whole, narrower face into the part of a partly covered face it can still
+    see, so that face's 5 points lie 20-54 px (0.16-0.38 of its height) AWAY FROM THE PARTNER, differently on every frame: its paint slid onto the cheek and
+    ear, shook, and left the mouth and nose showing the original. _HiddenHold does not take side-view pairs (a side view's outline is no cover).
+
+    From just before the faces touch until they are apart again each face is carried by the motion of its OWN visible pixels from frame to frame (_hh_flow, the
+    partner's head left out). The detector corrects it, but a correction that points away from the partner - the way a squeezed reading errs - counts for almost
+    nothing; one toward the partner, and any while the face is still clear of the partner, counts in full. A face in front is read right by the detector and so
+    simply stays with it. If the pixels cannot be followed the face moves with its partner: heads that touch move together."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.prev = None
+        self.act = {}
+        self.over = {}
+        self.last_g = None
+        self.stats = {"frames": 0, "faces": 0, "flow": 0, "with_partner": 0, "handed": 0, "max_off": 0.0}
+
+    @staticmethod
+    def enabled():
+        return bool(int(_E._P.get("side_hold", 1) or 0))
+
+    def apply(self, records, g):
+        ov = self.over.get(int(g))
+        if ov:
+            for slot, (kps, bbox, lmk) in ov.items():
+                r = records.get(slot)
+                if r is not None:
+                    r = dict(r)
+                    r["kps"], r["bbox"], r["side_held"] = kps.copy(), bbox.copy(), True
+                    if lmk is not None:
+                        r["lmk"] = lmk.copy()
+                    records[slot] = r
+        return records
+
+    @staticmethod
+    def _gap(a, b):
+        """How far apart two boxes are sideways and up-down, in widths of the smaller face (negative: they overlap)."""
+        w = float(max(8.0, min(a[2] - a[0], b[2] - b[0])))
+        return max(max(a[0], b[0]) - min(a[2], b[2]), max(a[1], b[1]) - min(a[3], b[3])) / w
+
+    def step(self, g, frame, records, is_cut=False):
+        """Frames in order, once each; ``records``: the job's own geometry of frame g (never changed here)."""
+        g = int(g)
+        if self.last_g is not None and g <= self.last_g:
+            return
+        cont = self.last_g == g - 1 and self.prev is not None and not is_cut
+        self.last_g = g
+        if not cont:
+            self.act = {}
+        P = _E._P
+        near, apart = float(P.get("side_near", 0.10)), float(P.get("side_apart", 0.18))
+        cur = {q: r for q, r in records.items() if r.get("lmk") is not None and r.get("kps") is not None}
+        box = {q: (self.act[q]["bbox"] if q in self.act else r["bbox"]) for q, r in cur.items()}
+        mate = {}
+        for a in cur:
+            best = min(((self._gap(box[a], box[b]), b) for b in cur if b != a), default=None)
+            if best is not None:
+                mate[a] = best
+        out, moved = {}, {}
+        for q in list(self.act):
+            if q not in cur:
+                self.act[q]["gone"] = self.act[q].get("gone", 0) + 1
+                if self.act[q]["gone"] > 5:
+                    del self.act[q]
+        yaw_min = float(P.get("side_yaw", 0.45))
+        for q, r in cur.items():
+            st, (gap, m) = self.act.get(q), mate.get(q, (9.0, None))
+            if st is None:
+                yo, ym = _E._yaw_offset(r["kps"]), (None if m is None else _E._yaw_offset(cur[m]["kps"]))
+                if not (m is not None and gap < near and r.get("det") and yo is not None and yo >= yaw_min and ((ym is not None and ym >= yaw_min) or m in self.act)):
+                    continue
+                self.act[q] = dict(kps=np.asarray(r["kps"], np.float32).copy(), lmk=np.asarray(r["lmk"], np.float32).copy(), bbox=np.asarray(r["bbox"], np.float32).copy(),
+                                   far=0, vel=np.zeros(2, np.float32), new=True)
+        for q, st in list(self.act.items()):
+            if q not in cur or st.pop("new", False):
+                continue
+            m = mate.get(q, (9.0, None))[1]
+            o_now = [self.act[m]["lmk"] if m in self.act else cur[m]["lmk"]] if m is not None else []
+            o_prev = [st["mate_lmk"]] if st.get("mate_lmk") is not None else o_now
+            A, kind = _hh_flow(self.prev, frame, st["kps"], st["lmk"], o_prev, o_now) if cont else (None, None)
+            c0 = st["kps"].mean(0)
+            if A is not None and float(np.linalg.norm(_hh_apply(A, [c0])[0] - c0)) > 0.25 * float(max(8.0, st["bbox"][2] - st["bbox"][0])):
+                A = None
+            moved[q] = A
+        for q, st in list(self.act.items()):
+            if q not in moved:
+                continue
+            r, (gap, m) = cur[q], mate.get(q, (9.0, None))
+            A = moved[q]
+            if A is None:
+                B = moved.get(m)
+                if B is not None:
+                    c = st["kps"].mean(0)
+                    t = _hh_apply(B, [c])[0] - c
+                    self.stats["with_partner"] += 1
+                else:
+                    t = 0.7 * st["vel"]
+                A = np.float32([[1, 0, t[0]], [0, 1, t[1]]])
+            else:
+                self.stats["flow"] += 1
+            self._move(st, A)
+            fw = float(max(8.0, st["bbox"][2] - st["bbox"][0]))
+            if r.get("det"):
+                d = np.asarray(r["kps"], np.float32).mean(0) - st["kps"].mean(0)
+                off = float(np.linalg.norm(d)) / fw
+                self.stats["max_off"] = max(self.stats["max_off"], off)
+                if m is None or gap >= apart:
+                    st["far"] += 1
+                    w = 0.25 + 0.15 * st["far"]                              # clear of the partner: back onto the detector within a few frames
+                    if w >= 1.0:
+                        del self.act[q]
+                        self.stats["handed"] += 1
+                        continue
+                    self._toward(st, r, w)
+                else:
+                    st["far"] = 0
+                    om = self.act[m]["kps"] if m in self.act else np.asarray(cur[m]["kps"], np.float32)
+                    n = om.mean(0) - st["kps"].mean(0)
+                    n = n / (float(np.linalg.norm(n)) + 1e-6)                # toward the partner
+                    along = float(d @ n)
+                    side = d - along * n
+                    k_t, k_a, k_s = float(P.get("side_pull", 0.30)), float(P.get("side_pull_away", 0.02)), float(P.get("side_pull_across", 0.06))
+                    clear = float(np.clip((gap + 0.02) / 0.10, 0.0, 1.0))    # 1 = still clear of the partner: the reading is whole
+                    agree = float(np.clip((0.07 - off) / 0.04, 0.0, 1.0))    # 1 = the reading is where the pixels say: it is whole too (the face in front)
+                    f = max(clear, agree)
+                    ka, ks = k_a + (k_t - k_a) * f, k_s + (k_t - k_s) * f
+                    t = n * along * (k_t if along > 0 else ka) + side * ks
+                    self._move(st, np.float32([[1, 0, t[0]], [0, 1, t[1]]]))
+                    if f > 0.0:
+                        self._toward(st, r, 0.25 * f, centre=False)          # size and shape from a whole reading only
+            c1 = st["kps"].mean(0)
+            st["vel"] = 0.6 * st["vel"] + 0.4 * (c1 - st.get("c", c1))
+            st["c"] = c1
+        for q, st in self.act.items():
+            m = mate.get(q, (9.0, None))[1]
+            st["mate_lmk"] = None if m is None else np.array(self.act[m]["lmk"] if m in self.act else cur[m]["lmk"], np.float32)
+            if q in cur:
+                out[q] = (st["kps"].copy(), st["bbox"].copy(), st["lmk"].copy())
+                self.stats["faces"] += 1
+        if out:
+            self.over[g] = out
+            self.stats["frames"] += 1
+        self.prev = frame
+        if len(self.over) > 1200:
+            for k_ in sorted(self.over)[:-600]:
+                del self.over[k_]
+
+    @staticmethod
+    def _move(st, A):
+        sc = float(np.hypot(A[0, 0], A[1, 0]))
+        bb = st["bbox"]
+        cc = _hh_apply(A, [[(bb[0] + bb[2]) * 0.5, (bb[1] + bb[3]) * 0.5]])[0]
+        hw, hh = (bb[2] - bb[0]) * 0.5 * sc, (bb[3] - bb[1]) * 0.5 * sc
+        st["bbox"] = np.float32([cc[0] - hw, cc[1] - hh, cc[0] + hw, cc[1] + hh])
+        st["kps"], st["lmk"] = _hh_apply(A, st["kps"]), _hh_apply(A, st["lmk"])
+
+    @staticmethod
+    def _toward(st, r, w, centre=True):
+        """The carried face a share w nearer the detector's reading; centre=False: its shape and size only, not its place."""
+        c = st["kps"].mean(0)
+        cd = np.asarray(r["kps"], np.float32).mean(0)
+        t = np.zeros(2, np.float32) if centre else (c - cd)
+        st["kps"] = (st["kps"] * (1 - w) + (np.asarray(r["kps"], np.float32) + t) * w).astype(np.float32)
+        if np.shape(r["lmk"]) == np.shape(st["lmk"]):
+            st["lmk"] = (st["lmk"] * (1 - w) + (np.asarray(r["lmk"], np.float32) + t) * w).astype(np.float32)
+        st["bbox"] = (st["bbox"] * (1 - w) + (np.asarray(r["bbox"], np.float32) + np.float32([t[0], t[1], t[0], t[1]])) * w).astype(np.float32)
+
+
+_SH = _SideHold()
+
+
 def _contact_apart(faces, tracker):
     """v11.2.176 (SDOS-176, from v11.2.144): pairs of detections that are two different people, by the tracker's geometry. In a
     side-view kiss the partner fills half of a face's ArcFace crop, so the two embeddings agree at 0.8-0.9 and the de-duplication
@@ -6418,6 +6594,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                      _src_gender)
         _FRONT_MEM.clear(); _FRONT_NOW.clear()
         _HH.reset()                                        # v11.2.210
+        _SH.reset()                                        # v11.2.231
         for _tk_ in _TURN_STATS:                           # v11.2.213
             _TURN_STATS[_tk_] = 0
         for _uk_ in getattr(_E, "UPRIGHT_STATS", {}):      # v11.2.215
@@ -8365,6 +8542,8 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                 out = _records_raw(g)
                 if _hh_on:
                     out = _HH.apply(out, g)
+                if _sh_on:
+                    out = _SH.apply(out, g)              # v11.2.231: two side views in contact
                 return out
 
             def _records_raw(g):
@@ -8411,6 +8590,14 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
             # v11.2.210 (SDOS-210): before any swap of this chunk, the frames in order - which face is partly hidden
             # behind another, and where it really is (see _HiddenHold). The swap crop and the painting then use it.
             _hh_on = False
+            _sh_on = False
+            if multi_face_safe and _SideHold.enabled():
+                try:
+                    for k in range(n):
+                        _SH.step(gidx[k], cframes[k], _records_raw(gidx[k]), is_cut=int(gidx[k]) in _cut_gs)
+                    _sh_on = True
+                except Exception as _she:
+                    logging.debug("side-view carry skipped: %s", _she)
             if multi_face_safe and _HiddenHold.enabled():
                 try:
                     for k in range(n):
@@ -9176,6 +9363,11 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
             logging.info("FRONT/BEHIND: decided by identity on %d face-pair frames, by sight on %d, by size (held) on %d; changes %d",
                          _FRONT_STATS["identity"], _FRONT_STATS["seen"], _FRONT_STATS["size"], _FRONT_STATS["changes"])
             # v11.2.210 (SDOS-210): faces in contact
+            _ss = _SH.stats
+            logging.info("SIDE-HOLD: two faces in side view touching on %d frames; each placed by its own visible pixels (%d face-frames followed, %d moved with the "
+                         "partner); the detector's reading was up to %.2f face widths off; handed back %d times (SDOS-231)", _ss["frames"], _ss["flow"], _ss["with_partner"], _ss["max_off"], _ss["handed"])
+            logging.info("CONTINUITY: faces that could not be recognised (side view, bent, blurred) kept as the person they were a moment ago %d times (SDOS-231)",
+                         int(getattr(_tracker, "cont_n", 0) or 0))
             _hs = _HH.stats
             if int(_hs.get("frames", 0)) > 0 or int(_E.SIDE_STATS.get("frames", 0)) > 0:
                 logging.info(

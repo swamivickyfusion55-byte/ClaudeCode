@@ -58,3 +58,12 @@ if os.environ.get("FAST_SWAP"):            # the swap network replaced by the fo
         a = cv2.warpAffine(img, M, (128, 128), borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
         return np.clip(a * np.array([1.0, 1.12, 0.94], np.float32), 0, 255).astype(np.uint8), M
     swap_engine.AlignedCompositor._raw_swap = _rs_fast
+
+_HS = []                                   # the geometry every frame came with, as the hidden-face carry gets it -> WORK/steps.pkl (replay_carry.py)
+_st0 = cp._HiddenHold.step
+def _st1(self, g, frame, records, is_cut=False):
+    _HS.append((int(g), {int(q): {k: (np.array(v) if isinstance(v, np.ndarray) else v) for k, v in r.items() if k in ("kps", "bbox", "lmk", "det", "seen_near", "xid_near", "alpha", "hit_bbox", "turn_yaw")} for q, r in records.items()}, bool(is_cut)))
+    return _st0(self, g, frame, records, is_cut=is_cut)
+cp._HiddenHold.step = _st1
+import pickle as _pk
+_ax.register(lambda: _pk.dump(_HS, open(WORK + "/steps.pkl", "wb")))
