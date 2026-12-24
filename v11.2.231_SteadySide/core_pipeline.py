@@ -3496,27 +3496,48 @@ def _sort_faces_left(faces):
 _TURN_GATE = {}         # v11.2.231: slot -> [away?, opacity 0..1, last frame]
 
 
+def _turned_away(rec):
+    """v11.2.231 (SDOS-231): True / False: this detection shows a head turned PAST profile (True) or a face still in view (False); None = nothing to judge by.
+    The 3D model's reading alone cannot tell: it says 83-85 deg for every true turn from 72 to 110 deg (turn_features.py). Past profile two more things hold:
+    the eyes fall together (the nose's offset from their middle, in eye distances, goes over 3; in profile it is 0.5-2.3) and the face box gets narrow (its
+    width over its height 0.61 at 60 deg, 0.55 at 80, 0.50 at 90, 0.46 from 100). All three are asked for."""
+    P = _E._P
+    y, k, b = rec.get("turn_yaw"), rec.get("kps"), rec.get("bbox")
+    if y is None or k is None or b is None or not rec.get("det"):
+        return None
+    if float(y) < float(P.get("turn_away", 82.0)):
+        return False
+    off = _E._yaw_offset(k)
+    if off is None or off < float(P.get("turn_away_off", 2.6)):
+        return False
+    k = np.asarray(k, np.float32).reshape(-1, 2)
+    up = 0.5 * (k[0] + k[1]) - 0.5 * (k[3] + k[4])                       # mouth to eyes: the face's up direction (the eye line means nothing in profile)
+    if abs(float(np.degrees(np.arctan2(float(up[0]), -float(up[1]))))) > 28.0:
+        return True                                                     # (a tilted face: its box says nothing about its width)
+    return float(b[2] - b[0]) / max(1.0, float(b[3] - b[1])) <= float(P.get("turn_away_box", 0.53))
+
+
 def _turn_gate(slot, g, timeline, fps, stay=False):
-    """v11.2.231 (SDOS-231): the opacity the turn rule of 11.2.213 gives a face on frame g, decided once per turn-away. The 3D model's reading of a moving side view
-    swings by 5-10 deg, and the old rule's opacity followed every reading between 78 and 86 deg: the person's own face came through a little and went, again and
-    again. Here the readings around the frame (before AND after it - the job knows them) are taken together: the median must reach turn_away before the own
-    face is given back, and fall to turn_back before the replacement returns, and each change is one even cross-fade. stay: the face touches another
-    one (11.2.215: the reading is 8-15 deg too high there), so the replacement stays on - or comes back, by the same cross-fade."""
+    """v11.2.231 (SDOS-231): the opacity the turn rule of 11.2.213 gives a face on frame g, decided once per turn-away. The old rule's opacity followed the 3D
+    model's reading between 78 and 86 deg; that reading swings by 5-10 deg on a moving side view, so the person's own face came through and went, again and
+    again. Here the detections around the frame (before AND after it - the job has them) vote: most of them must show the head turned past profile
+    (_turned_away) before the own face is given back, and most must show the face in view before the replacement returns; each change is one even cross-fade.
+    stay: the face touches another one (11.2.215: the reading is too high there), so the replacement stays on - or comes back, by the same cross-fade."""
     P = _E._P
     try:
         w = max(2, int(round(float(fps) * float(P.get("turn_win", 0.30)))))
-        v = [float(r["turn_yaw"]) for gg, r in timeline if abs(int(gg) - int(g)) <= w and r.get("turn_yaw") is not None]
+        v = [q for q in (_turned_away(r) for gg, r in timeline if abs(int(gg) - int(g)) <= w) if q is not None]
+        share = (sum(v) / float(len(v))) if v else None
         st = _TURN_GATE.get(slot)
         if st is None or int(g) - st[2] > int(round(float(fps))):
-            away = bool(v) and not stay and float(np.median(v)) >= float(P.get("turn_away", 85.0))
+            away = bool(v) and not stay and share >= 0.6
             st = _TURN_GATE[slot] = [away, 0.0 if away else 1.0, int(g)]
-        if v:
-            m = float(np.median(v))
-            if stay:
-                st[0] = False
-            elif not st[0] and m >= float(P.get("turn_away", 85.0)):
+        if stay:
+            st[0] = False
+        elif share is not None:
+            if not st[0] and share >= float(P.get("turn_vote_away", 0.65)):
                 st[0] = True
-            elif st[0] and m <= float(P.get("turn_back", 81.0)):
+            elif st[0] and share <= float(P.get("turn_vote_back", 0.35)):
                 st[0] = False
         step = max(1, int(g) - st[2]) / max(1.0, float(fps) * float(P.get("turn_xfade", 0.27)))
         st[1] = max(0.0, st[1] - step) if st[0] else min(1.0, st[1] + step)

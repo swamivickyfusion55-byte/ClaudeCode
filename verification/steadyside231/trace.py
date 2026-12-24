@@ -31,6 +31,26 @@ def _as1(self, faces, refs, dt_frames=1.0):
     return r
 swap_engine.MultiFaceTracker.assign = _as1
 _ax.register(lambda: (_js.dump(_TR, open(WORK + "/trace.json", "w"), default=lambda o: float(o)), np.savez_compressed(WORK + "/trace.npz", **_MK)))
+_ST = [None]                                # what each rule of the mask left of the face (mean over the crop)
+def _stage(name, fn):
+    def w(*a, **k):
+        r = fn(*a, **k)
+        if _ST[0] is not None and r is not None:
+            q = r[0] if isinstance(r, tuple) else r
+            if hasattr(q, "mean"): _ST[0].setdefault(name, []).append(round(float(np.mean(q)), 3))
+        return r
+    return w
+for _n in ("hull_mask", "profile_mask", "_own_side", "skin_confidence", "occluder_keep", "occ_net_keep", "_eating_mouth"):
+    if hasattr(swap_engine, _n): setattr(swap_engine, _n, _stage(_n, getattr(swap_engine, _n)))
+swap_engine.TrackState.smooth_mask = _stage("smooth_mask", swap_engine.TrackState.smooth_mask)
+_bm0 = swap_engine.AlignedCompositor.build_mask
+def _bm1(self, face, M, size, **k):
+    _ST[0] = {}
+    try: r = _bm0(self, face, M, size, **k)
+    finally: st, _ST[0] = _ST[0], None
+    if _cur[0] is not None: _cur[0]["st"] = st; _cur[0]["guard"] = round(float(k.get("occlusion_guard", 0) or 0), 2); _cur[0]["front"] = [bool(q.get("front")) for q in (getattr(face, "_partners", None) or [])]
+    return r
+swap_engine.AlignedCompositor.build_mask = _bm1
 if os.environ.get("FAST_SWAP"):            # the swap network replaced by the footage's own aligned crop, tinted: tracking, masks and fades are exactly the job's, a run takes a third of the time
     def _rs_fast(self, img, face, src_face):
         M = swap_engine.estimate_norm(face.kps, 128)

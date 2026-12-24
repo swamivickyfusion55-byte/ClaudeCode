@@ -253,8 +253,11 @@ _P = {
     "turn_hi": 86.0,                 # ...and is gone here (raised cosine between)
     "turn_check": 0.40,              # the model is asked only when the 5 points' nose offset is this many eye distances (~38 deg+)
     "turn_steady": 1,                # v11.2.231 (SDOS-231): one decision per turn-away instead of an opacity that follows every reading (0 = 11.2.230)
-    "turn_away": 85.0,               # ... the person's own face is given back when the readings around this frame are at least this (median) ...
-    "turn_back": 81.0,               # ... and the replacement comes back when they are at most this
+    "turn_away": 82.0,               # ... a detection shows a head turned past profile when the 3D model reads at least this ...
+    "turn_away_off": 2.6,            # ... AND its 5 points' nose offset is at least this many eye distances (profile 0.5-2.3, past it 3 and more) ...
+    "turn_away_box": 0.53,           # ... AND its box is at most this wide for its height (0.55 at 80 deg, 0.50 at 90, 0.46 from 100)
+    "turn_vote_away": 0.65,          # ... the own face is given back when this share of the detections around the frame shows that ...
+    "turn_vote_back": 0.35,          # ... and the replacement comes back when at most this share still does
     "turn_win": 0.30,                # ... readings from this long before to this long after the frame (s)
     "turn_xfade": 0.27,              # ... each change is one cross-fade this long (s)
     "turn_ema_up": 0.70,             # smoothing on the track: a reading more turned than the last counts this much...
@@ -408,9 +411,12 @@ _P = {
     # sit near 0 against each other's locks.
     "cont_admit": 1,          # v11.2.231 (SDOS-231): a face that continues this person's face of the last look(s) is this person, recognisable or not (0 = 11.2.230)
     "cont_gap": 8,            # ... the last look at most this many detector calls ago
+    "cont_gap_long": 45,      # ... or up to this many, when the picture fits as well as cont_ncc_long
+    "cont_ncc_long": 0.72,
     "cont_iou": 0.45,         # ... its box overlapping that one this much
     "cont_ncc": 0.55,         # ... the picture in the box correlating with that one's this much
-    "cont_other": 0.35,       # ... and not a face that reads as another person here by this much
+    "cont_other": 0.35,       # ... and not a face that reads as another person here by this much ...
+    "cont_other_sure": 0.60,  # ... or by this much when it was there on the last looks and looks the same
     "trk_rel_floor": 0.25,    # never admit below this, however clear the margin
     "trk_rel_margin": 0.15,   # must beat EVERY other identified slot by this much
     "trk_rel_confirm": 2,     # consecutive, spatially consistent detections required
@@ -4285,6 +4291,7 @@ class MultiFaceTracker:
         self._call_n = 0
         # v11.2.231 (SDOS-231): slot -> (call, box, picture patch) of the last detection this slot was given; see _cont_admit
         self._cont = {}
+        self._look_n = 0                     # every look at the video, also those that found nothing (_call_n does not count these)
         self.cont_n = 0
         # v11.2.207: per slot with a Detect picture, how many detector calls in a row it stayed empty while a face nobody
         # else had was there; past trk_ref_stale_calls the picture no longer blocks finding that person by elimination
@@ -4532,9 +4539,10 @@ class MultiFaceTracker:
             c, tr = self._cont.get(s), self.tracks[s]
             if c is None or not tr.established:
                 return False
-            gap = self._call_n - c[0]
-            if gap < 1 or gap > int(_P.get("cont_gap", 8)):
+            gap = self._look_n - c[0]
+            if gap < 1 or gap > int(_P.get("cont_gap_long", 45)):
                 return False
+            far = gap > int(_P.get("cont_gap", 8))                              # missed for longer: the picture must fit better
             bb = np.asarray(f.bbox, np.float32).reshape(-1)[:4]
             own = _iou(c[1], bb)
             if tr.match_bbox is not None and gap > 1:
@@ -4546,19 +4554,24 @@ class MultiFaceTracker:
                 return False
             others = [i2 for i2 in range(len(slots)) if i2 != i and has_id_all[i2]]
             if others:
-                xo = max(sim_all[i2][j] for i2 in others)
-                if xo >= float(_P.get("cont_other", 0.35)) and xo >= sim + 0.05:
-                    return False
                 for i2 in others:
                     c2 = self._cont.get(slots[i2])
-                    if c2 is not None and self._call_n - c2[0] <= int(_P.get("cont_gap", 8)) and _iou(c2[1], bb) >= own - 0.10:
+                    if c2 is not None and self._look_n - c2[0] <= int(_P.get("cont_gap", 8)) and _iou(c2[1], bb) >= own - 0.10:
                         return False
             a, b = c[2], getattr(f, "_patch", None)
             if a is None or b is None or a.shape != b.shape:
                 return False
             x, y = a - a.mean(), b - b.mean()
-            if float((x * y).sum()) / (float(np.sqrt((x * x).sum() * (y * y).sum())) + 1e-6) < float(_P.get("cont_ncc", 0.55)):
+            ncc = float((x * y).sum()) / (float(np.sqrt((x * x).sum() * (y * y).sum())) + 1e-6)
+            if ncc < float(_P.get("cont_ncc_long", 0.72) if far else _P.get("cont_ncc", 0.55)):
                 return False
+            if others:
+                # (in a kiss the partner fills half of the crop and the face reads as them, up to 0.5: seen on from the very last looks, only a clear reading as the
+                # other person - the 0.6 of a view that can be recognised - outweighs where it is and what it looks like)
+                xo = max(sim_all[i2][j] for i2 in others)
+                sure = gap <= 3 and own >= 0.60 and ncc >= 0.75
+                if xo >= float(_P.get("cont_other_sure", 0.60) if sure else _P.get("cont_other", 0.35)) and xo >= sim + 0.05:
+                    return False
             return True
         except Exception as e:
             log.debug("continuity test skipped: %s", e)
@@ -4789,6 +4802,7 @@ class MultiFaceTracker:
         that missed are advanced by prediction, and the caller can still swap
         them via TrackState.predicted_face().
         """
+        self._look_n += 1
         self._mark_crossings()
         self._contact_motion()           # v11.2.176
         self._found_elsewhere = set()    # v11.2.176: slots whose person is seen elsewhere this call (see the end of assign)
@@ -4893,6 +4907,7 @@ class MultiFaceTracker:
         # absolute floor (0.32) and has to be told about these, or it quietly
         # throws away exactly the faces the rescue just admitted.
         rescued = set()
+        cont_ok = set()      # v11.2.231: (slot index, face index) of faces that continue the slot's own of a moment ago (_cont_admit)
         contact_ok = set()   # v11.2.176: (slot index, face index) kept in contact by where it touches its partner, or by elimination
         # Every slot's similarity to every face, computed up front. The main
         # loop below visits slot 0 first, when slot 1's row has not been filled
@@ -4945,6 +4960,9 @@ class MultiFaceTracker:
                     if _reads_other and touching and self._partner_side(i, j, s, faces, slots, sim, sim_all, has_id_all):
                         contact_ok.add((i, j))               # v11.2.176: the partly hidden face of a kiss (reads as the partner)
                         self.partner_side_n = getattr(self, "partner_side_n", 0) + 1
+                    elif sim < 0.40 and self._cont_admit(i, j, s, f, faces, slots, sim, sim_all, has_id_all):
+                        contact_ok.add((i, j)); cont_ok.add((i, j))   # v11.2.231: this person's face of a moment ago, seen on, recognisable or not
+                        self.cont_n += 1
                     elif self._elim_side(i, j, s, faces, slots, sim, sim_all, has_id_all):
                         contact_ok.add((i, j))               # v11.2.176: two people, the other one clearly the other person
                         if (sim < 0.40) if long_gap else (sim < 0.38 and not (spatial >= 0.55 and sim >= 0.22)):
@@ -4960,10 +4978,7 @@ class MultiFaceTracker:
                         # that may simply be this person at a different pose or
                         # light, ask whether it is clearly THEM relative to the
                         # other people - see _rel_admit.
-                        if self._cont_admit(i, j, s, f, faces, slots, sim, sim_all, has_id_all):
-                            contact_ok.add((i, j))           # v11.2.231: this person's face of a moment ago, seen on
-                            self.cont_n += 1
-                        elif not self._rel_admit(i, j, s, f, sim, sim_all,
+                        if not self._rel_admit(i, j, s, f, sim, sim_all,
                                                has_id_all, slots):
                             self.diag[s]["id_reject"] += 1
                             self._log_refusal(i, j, s, faces, slots, sim, sim_all, has_id_all, _xo, touching)
@@ -5340,8 +5355,12 @@ class MultiFaceTracker:
             if best_j is None:
                 continue
             owner = next((i2 for i2 in range(n) if pairing.get(i2) == best_j), None)
+            if (i, pairing.get(i)) in cont_ok and best_j != pairing.get(i) and best_sim < 0.60:
+                continue                         # v11.2.231: it has its own face of a moment ago; a middling likeness elsewhere is a kiss, not a return
             if owner is None:
                 pairing[i] = best_j
+            elif owner != i and (owner, best_j) in cont_ok and best_sim < 0.60:
+                continue
             elif owner != i and best_sim >= sim_tab[owner][best_j] + 0.08:
                 pairing.pop(owner, None)
                 pairing[i] = best_j
@@ -5368,6 +5387,11 @@ class MultiFaceTracker:
                     # Swap only when the Detect-frame picks say the faces
                     # are crossed. A one-frame gender flicker must not
                     # trade them or drop either face to the original.
+                    # v11.2.231 (SDOS-231): two side views read 0.2-0.35 on both people, so "0.08 better the other way round" was noise, and traded the two
+                    # people for a frame in the middle of a kiss (both were then refused). A pair that goes on from the last look is traded only when both
+                    # faces can really be recognised as the other person's.
+                    if (((i, j) in cont_ok or (i2, j2) in cont_ok) and min(_rs(i, j2), _rs(i2, j)) < 0.45):
+                        continue
                     if swp > cur + 0.08:
                         pairing[i], pairing[i2] = j2, j
 
@@ -5449,6 +5473,8 @@ class MultiFaceTracker:
                 # So replace the blind floor with the real question - is this
                 # clearly THEM relative to the other people, seen consistently -
                 # which is exactly what _rel_admit asks.
+                # (v11.2.231: two side views in a kiss read 0.2-0.35 on BOTH people: let in above for being in the right place, they were thrown out here, on
+                # every frame; a face that continues this slot's own is in contact_ok now and does not come here)
                 if not self._rel_admit(i, j, s, f, lock_sim, sim_all,
                                        has_id_all, slots):
                     self.diag[s]["post_reject"] = self.diag[s].get("post_reject", 0) + 1
@@ -5476,7 +5502,7 @@ class MultiFaceTracker:
                 except Exception:
                     pass
             result[s] = f
-            self._cont[s] = (self._call_n, np.asarray(f.bbox, np.float32).reshape(-1)[:4].copy(), getattr(f, "_patch", None))      # v11.2.231
+            self._cont[s] = (self._look_n, np.asarray(f.bbox, np.float32).reshape(-1)[:4].copy(), getattr(f, "_patch", None))      # v11.2.231
             # This slot is now TRACKING this face. The confirmation count in
             # _rel_admit exists to vet a NEW acquisition; a face the slot has
             # just been bound to, still at the same place, must not have to
