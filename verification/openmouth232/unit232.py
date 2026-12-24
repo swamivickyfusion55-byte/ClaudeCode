@@ -22,8 +22,9 @@ for n, a, b, t in (("a bar to the side", (cx, 186), (255, 235), 20), ("a finger 
     m = face(); cv2.line(m, a, b, 0.0, t); r = f(m); check(n + " at the mouth: still an object", np.abs(r - m).max() < 1e-6, round(float(np.abs(r - m).max()), 2))
 m = spot(0.3); cv2.line(m, (cx, 186), (255, 235), 0.0, 18); bar = m < 0.01; r = f(m); check("an open mouth WITH a bar in it: the bar stays an object", r[bar].max() < 0.02)
 m = face(); cv2.circle(m, (80, 110), 22, 0.0, -1); r = f(m); check("a hand on the cheek, away from the mouth: untouched", r is m)
-m = face(); cv2.fillConvexPoly(m, np.int32([[cx + 32, 200], [255, 196], [255, 250], [cx + 40, 214]]), 0.0); m = cv2.GaussianBlur(m, (0, 0), 1.5); r = f(m); hol = m < 0.5
-check("the hollow under the lip of a side view, open to the outside: not filled (no lump)", r[hol].max() < 0.5 and np.abs(r - m)[hol].max() < 0.05, round(float(np.abs(r - m)[hol].max()), 2))
+m = face(); m[:, cx + 34:] = 0.0; m = cv2.GaussianBlur(m, (0, 0), 1.5); pfull = pts.copy(); sel = pts[:33, 0] > (cx + 36) / 2; pts[:33][sel, 0] = (cx + 36) / 2      # a side view: the face ends just past the lips
+hol = m < 0.3; r = f(m); check("side view, the hollow under the lip, open to the outside: not filled (no lump)", float((r - m)[hol].max()) < 0.05, round(float((r - m)[hol].max()), 2)); pts[:] = pfull
+m = face(); cv2.fillConvexPoly(m, np.int32([[cx + 24, 178], [cx + 66, 110], [cx + 60, 176]]), 0.3); r = f(m); check("a gap beside the cheek that only touches the corner of the lips: left as it was", np.abs(r - m).max() < 1e-6, round(float(np.abs(r - m).max()), 2))
 E._P["own_mouth"] = 0; m = spot(.3); check("switched off: the map of 11.2.231", f(m) is m)
 # --- a side view is a side view on every frame (_side_offset): 5 points recorded from one kiss in profile, the eyes 8 px apart
 base = np.float32([[625, 252], [632, 256], [588, 277], [605, 324], [606, 328]])

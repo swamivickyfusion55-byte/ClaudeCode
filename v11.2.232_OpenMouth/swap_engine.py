@@ -302,6 +302,7 @@ _P = {
     "own_mouth_low": 0.09,           # ... the lips' outline is taken this much lower (share of the face outline's height: it lags behind a wide open mouth) ...
     "own_mouth_pad": 0.05,           # ... and this much wider
     "own_mouth_sure": 0.10,          # ... "certain it is not face": the map under this ...
+    "own_mouth_share": 0.5,          # ... at least this share of it lies between (and just around) the lips
     "own_mouth_edge": 9,             # ... and what is open to the outside of the face is left alone, with this margin (px of 256)
     "own_mouth_out": 0.0045,         # ... so much of it (share of the crop) outside the lips makes it an object
     "obj_erase": 1,                  # 0 = 11.2.213
@@ -2212,6 +2213,8 @@ def _mouth_is_face(m, pts_aligned, size):
             inz = int((comp & zone).sum())
             if inz < 0.0005 * W * W:
                 continue
+            if inz < float(_P.get("own_mouth_share", 0.5)) * int(comp.sum()):
+                continue                                         # it lies mostly beside the lips and only touches them (a gap or clothing next to the cheek)
             if bool((comp & obj).any()) or int((comp & ~zone & sure).sum()) >= float(_P.get("own_mouth_out", 0.0045)) * W * W:
                 continue                                         # it goes on, solid, outside the lips: an object
             out = comp if out is None else (out | comp)
@@ -2221,7 +2224,7 @@ def _mouth_is_face(m, pts_aligned, size):
         # behind it, touches the lips too, and filling it put a lump under the lip. It is left alone, with the soft edge the net gives it.
         far = np.unique(ls[beyond & sure])
         reach = np.isin(ls, far[far != 0])
-        if bool((reach & out).any()):
+        if bool(reach.any()):
             g = int(_P.get("own_mouth_edge", 9))
             out = out & ~(cv2.dilate(reach.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * g + 1, 2 * g + 1))) > 0)
             if int(out.sum()) < 0.0005 * W * W:
