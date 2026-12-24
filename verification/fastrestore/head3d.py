@@ -40,7 +40,7 @@ def rot(yaw, pitch, roll):
 
 
 class Head:
-    def __init__(self, glb, tex, forward=(0, 0, 1), up=(0, 1, 0)):
+    def __init__(self, glb, tex, forward=(0, 0, 1), up=(0, 1, 0), flip_v=True):
         P, N, UV, F = _glb(glb)
         self.tex = cv2.imread(tex)
         # model axes -> head axes: x to the head's left as seen from the front... (fixed by the caller's forward / up)
@@ -50,7 +50,9 @@ class Head:
         c = (P.max(0) + P.min(0)) / 2
         self.P = (P - c) @ B.T
         self.N = N @ B.T
-        self.UV = UV
+        # v11.2.232 (SDOS-232): the scan's texture is stored bottom row first (three.js loads it with flipY). Until 11.2.231 it was put on UPSIDE DOWN here: no brows, no
+        # coloured lips on the face (they were on the neck and the chin). flip_v=False gives the old clips back.
+        self.UV = np.stack([UV[:, 0], 1.0 - UV[:, 1]], 1) if flip_v else UV
         self.F = F
         self.h = float(self.P[:, 1].max() - self.P[:, 1].min())
 

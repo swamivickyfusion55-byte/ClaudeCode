@@ -7,6 +7,16 @@ g_ = types.ModuleType("gradio"); g_.Request = type("R", (), {}); g_.update = lam
 hf = types.ModuleType("huggingface_hub"); hf.hf_hub_download = lambda *a, **k: ""; sys.modules["huggingface_hub"] = hf
 sys.path.insert(0, PACK); import swap_engine as E; from insightface.app import FaceAnalysis; import glob
 E.occ_net_load(glob.glob("/tmp/claude-0/s/646435861116/scratchpad/models/**/xseg_2.onnx", recursive=True)[0], threads=2)
+# the detections and the net's answers are the same for every version: kept next to the clip (CLIP_cache.pkl)
+import pickle, os, hashlib; CF = CLIP[:-4] + "_cache.pkl"; DET, NET = pickle.load(open(CF, "rb")) if os.path.exists(CF) else ({}, {}); N0 = (len(DET), len(NET))
+class _Net:
+    def __init__(s, q): s.q = q
+    def get_inputs(s): return s.q.get_inputs()
+    def run(s, a, d):
+        x = next(iter(d.values())); k = hashlib.md5(np.ascontiguousarray(x)).hexdigest()
+        if k not in NET: NET[k] = np.float16(s.q.run(a, d)[0])
+        return [NET[k].astype(np.float32)]
+E._OCCNET["sess"] = _Net(E._OCCNET["sess"])
 sheet = None
 for a in sys.argv[3:]:
     k, v = a.split("=")
@@ -17,9 +27,10 @@ g = np.load(CLIP[:-4] + "_gt.npz"); cap = cv2.VideoCapture(CLIP); tr = E.TrackSt
 while True:
     ok, f = cap.read(); i += 1
     if not ok: break
-    fs = fa.get(f)
-    if not fs: continue
-    q = max(fs, key=lambda q: q.det_score); M = E.estimate_norm(q.kps, 128); al = cv2.warpAffine(f, M, (128, 128), borderMode=cv2.BORDER_REPLICATE); fw = (f.shape[1], f.shape[0])
+    if i in DET: q = DET[i]
+    else: fs = fa.get(f); q = DET[i] = max(fs, key=lambda q: q.det_score) if fs else None
+    if q is None: continue
+    M = E.estimate_norm(q.kps, 128); al = cv2.warpAffine(f, M, (128, 128), borderMode=cv2.BORDER_REPLICATE); fw = (f.shape[1], f.shape[0])
     face = E.PredictedFace(q.bbox, q.kps, q.landmark_2d_106, None, .7); face._track = tr; face._erase_on = True; pts = E._landmarks_to_aligned(q.landmark_2d_106, M, 128)
     er = E.object_erase_mask(al, pts, 128, M=M, frame_wh=fw); m = comp.build_mask(face, M, 128, track=tr, occlusion_guard=0.0, aligned_target=al, rivals=[], frame_wh=fw)
     A = np.vstack([M, [0, 0, 1]]) @ np.diag([2, 2, 1]); gt = {k: cv2.warpAffine(v, A[:2].astype(np.float32), (128, 128)) > 127 for k, v in (("lip", g["lip"][i]), ("cav", g["cav"][i]), ("a", g["a"][i][0]), ("bar", g["bar"][i] if "bar" in g.files else g["cav"][i] * 0))}
@@ -33,3 +44,4 @@ for lo, hi, n in ((-1, .02, "shut"), (.02, .2, "a little open"), (.2, .42, "open
 if np.isfinite(R[:, 7]).any(): print("THE BAR: taken out of the swap's input: %.2f of it (lowest %.2f) on %d of %d frames | painted over: %.2f of it (worst %.2f)" % (np.nanmean(R[:, 7]), np.nanmin(R[:, 7]), R[:, 1].sum(), len(R), np.nanmean(R[:, 8]), np.nanmax(R[:, 8])))
 print("flicker: frame-to-frame change of the paint on the lower lip: mean %.3f, worst %.2f; the object rule switched %d times" % (np.nanmean(np.abs(np.diff(R[:, 5]))), np.nanmax(np.abs(np.diff(R[:, 5]))), int(np.abs(np.diff(R[:, 1])).sum())))
 if sheet and T: cv2.imwrite(sheet, np.hstack(T))
+if (len(DET), len(NET)) != N0: pickle.dump((DET, NET), open(CF, "wb"))
