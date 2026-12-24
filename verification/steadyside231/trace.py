@@ -2,8 +2,9 @@
 import atexit as _ax, json as _js
 _TR = {"paint": [], "assign": []}; _MK = {}; _gn = [-1]; _cur = [None]
 _fr0 = cp._front_relations
-def _fr1(records, g):
-    _gn[0] = int(g); return _fr0(records, g)
+def _fr1(records, g, *a, **k):              # (the carries call it with a memory of their own; passing only two on made those calls fail and switched them off)
+    if not a and not k: _gn[0] = int(g)
+    return _fr0(records, g, *a, **k)
 cp._front_relations = _fr1
 _ru0 = cp._reuse_one
 def _ru1(work, orig, rec, quality, **kw):

@@ -8,10 +8,11 @@ hf = types.ModuleType("huggingface_hub"); hf.hf_hub_download = lambda *a, **k: "
 sys.path.insert(0, PACK); import swap_engine as E
 src = open(PACK + "/core_pipeline.py").read(); T = ast.parse(src); L = src.splitlines(True)
 want = {"_hh_head", "_hh_cover", "_hh_apply", "_hh_flow", "_hh_sim_fit", "_hh_compose", "_hh_ref_make", "_hh_ref_track", "_side_flow", "_SideHold", "_front_relations", "_bbox_iou"}
-ns = {"_E": E, "np": np, "cv2": cv2, "logging": logging, "FRONT_TREND": True, "_FRONT_MEM": {}, "_FRONT_STATS": {}}
+ns = {"_E": E, "np": np, "cv2": cv2, "logging": logging, "FRONT_TREND": False, "_FRONT_MEM": {}, "_FRONT_STATS": {}}
 for n in T.body:
     if getattr(n, "name", None) in want: exec("".join(L[n.lineno - 1:n.end_lineno]), ns)
-for a in sys.argv[4:]:
+cv2.setRNGSeed(int(next((a[5:] for a in sys.argv if a.startswith("seed=")), "0")))
+for a in [q for q in sys.argv[4:] if not q.startswith("seed=")]:
     if "=" in a: k, v = a.split("="); E._P[k] = float(v)
 S = pickle.load(open(PK, "rb")); K = np.load(CLIP[:-4] + "_gt.npz")["kps"]; cap = cv2.VideoCapture(CLIP); fr = {}
 i = 0

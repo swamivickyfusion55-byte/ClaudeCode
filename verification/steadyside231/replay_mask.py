@@ -6,7 +6,7 @@ g_ = types.ModuleType("gradio"); g_.Request = type("R", (), {}); g_.update = lam
 hf = types.ModuleType("huggingface_hub"); hf.hf_hub_download = lambda *a, **k: ""; sys.modules["huggingface_hub"] = hf
 sys.path.insert(0, PACK); import swap_engine as E
 import onnxruntime as ort
-src = open(PACK + "/core_pipeline.py").read(); L = src.splitlines(True); ns = {"_E": E, "np": np, "cv2": cv2, "logging": logging, "FRONT_TREND": True}
+src = open(PACK + "/core_pipeline.py").read(); L = src.splitlines(True); ns = {"_E": E, "np": np, "cv2": cv2, "logging": logging, "FRONT_TREND": False}
 for n in ast.parse(src).body:
     if isinstance(n, (ast.FunctionDef, ast.ClassDef)) or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "").startswith(("_FRONT", "_SH", "_HH", "FRONT"))):
         try: exec("".join(L[(n.decorator_list[0].lineno if getattr(n, "decorator_list", None) else n.lineno) - 1:n.end_lineno]), ns)
