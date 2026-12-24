@@ -22,7 +22,23 @@ No footage of the user was looked at. Test media: the public Lee Perry-Smith hea
 - **AV1 and the like** (`_make_readable`): converted once with the system ffmpeg; readable videos are not touched; an unreadable one is refused with a clear message.
 - The job log has two new lines, `SIDE-HOLD` and `CONTINUITY`.
 
-RESULTS
+## Results (whole jobs at Ultra with the real swap network, 11.2.230 against 11.2.231)
+| clip (30 fps) | | 230 | 231 |
+|---|---|---|---|
+| side view moving between 62 and 86 deg, a second person beside it | frames showing the original | 40 of 150 | **0** |
+| | frames dipping by more than 0.15 | 65 | **0** |
+| | sum of frame-to-frame changes | 7.0 | **0.8** |
+| kiss in side view, the face behind | frames showing the original | 74 of 150 | **0** |
+| | largest change from one frame to the next | 0.71 | **0.08** |
+| kiss in side view, the face in front | frames showing the original | 74 of 150 | **0** |
+| | mean cover | 0.45 | **0.98** |
+
+- The covered face's points against the true ones: detector 0.22 of the face height off (worst 0.38), carried 0.12 (worst 0.18); shake per frame 0.022 -> 0.010 (`replay_carry.py`).
+- A head that really turns away (to 110 deg): its own face comes back once (at a true 106 deg) and the replacement returns once (74 deg), no flicker between (`z231_away`, stand-in for the swap network).
+- A kiss facing the camera (SDOS-210's case): byte-identical to 11.2.230, 0 of 120 frames differ (stand-in for the swap network).
+- An AV1 video, Optimized: converted, 60 of 60 frames painted for both people. An H.264 file is left byte for byte as it is; a broken file is refused with a message.
+- `unit231.py`: all pass, among them the cases that must NOT be kept (another picture in the same place, a face that reads 0.7 as the other person, after a cut, after 60 looks without a sighting) and two people who really change places.
+- In the kiss the covered face's cover still falls to about 0.43 for some frames (a strip at the brow the outline does not reach); it does so gradually.
 
 ## Limits
 - Tested on rendered heads, not on the user's footage. Real kisses have hair, hands and motion blur these clips do not.

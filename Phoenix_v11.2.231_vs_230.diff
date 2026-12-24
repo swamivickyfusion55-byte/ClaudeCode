@@ -1,0 +1,915 @@
+Only in v11.2.231_SteadySide: SDOS-231_SteadySide.md
+diff -u -x __pycache__ v11.2.230_TurnWarp/config.py v11.2.231_SteadySide/config.py
+--- v11.2.230_TurnWarp/config.py	2026-12-12 04:48:55.225423405 +0000
++++ v11.2.231_SteadySide/config.py	2026-12-24 01:25:16.955595121 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.230"
+-BUILD = "TurnWarp · on a side profile (past ~55 deg) the swapped face is re-projected as if the head were turned a little further, so the replacement's lips come out nearer the head's own angle; made at the paste, and only as far as the lips stay inside the painted area (cut back, or left exactly as 11.2.228 drew it, where they would be cut off); the eyes are not touched, and a face touching another (a kiss) is not touched at all · ModelRetry · a Space that was just restarted tries the face-swap model download three times, 20 s apart, before refusing the first job (\"Model load failed\") · StraightPan · the camera orbit moves the whole background by the same amount, like a camera moving sideways: straight vertical edges stay straight (no leaning from a floor gradient, no waves from the people detector's faint answers over the background), a wider soft band round the people, a steadier AI depth · CameraOrbit · a 3D motion choice: sway (as before) or camera orbit - the people stay where they are and only the background slides behind them, sideways, like a camera moving round a subject · GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.231"
++BUILD = "SteadySide · a face in moving side view keeps its replacement: a person who cannot be recognised from the side stays who they were a moment ago, and the own face is given back only when the head really turns past profile, once out and once back (no more fading in and out at 72-86 deg) · two people kissing in side view: each placed by their own visible pixels, divided along the faces where the one in front ends, never traded on a poor likeness · videos OpenCV cannot read (AV1) are converted first · the side-profile lip correction of 11.2.230 is off (it could make the mouth vanish) · ModelRetry · a Space that was just restarted tries the face-swap model download three times, 20 s apart, before refusing the first job (\"Model load failed\") · StraightPan · the camera orbit moves the whole background by the same amount, like a camera moving sideways: straight vertical edges stay straight (no leaning from a floor gradient, no waves from the people detector's faint answers over the background), a wider soft band round the people, a steadier AI depth · CameraOrbit · a 3D motion choice: sway (as before) or camera orbit - the people stay where they are and only the background slides behind them, sideways, like a camera moving round a subject · GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -u -x __pycache__ v11.2.230_TurnWarp/core_pipeline.py v11.2.231_SteadySide/core_pipeline.py
+--- v11.2.230_TurnWarp/core_pipeline.py	2026-12-12 04:40:15.210026757 +0000
++++ v11.2.231_SteadySide/core_pipeline.py	2026-12-24 01:25:08.207243233 +0000
+@@ -3493,6 +3493,65 @@
+     return sorted(_as_face_list(faces), key=lambda f: _xyxy(f)[0])
+ 
+ 
++_TURN_GATE = {}         # v11.2.231: slot -> [away?, opacity 0..1, last frame]
++
++
++def _turned_away(rec):
++    """v11.2.231 (SDOS-231): True / False: this detection shows a head turned PAST profile (True) or a face still in view (False); None = nothing to judge by.
++    The 3D model's reading alone cannot tell: it says 83-85 deg for every true turn from 72 to 110 deg (turn_features.py). Past profile two more things hold:
++    the eyes fall together (the nose's offset from their middle, in eye distances, goes over 3; in profile it is 0.5-2.3) and the face box gets narrow (its
++    width over its height 0.61 at 60 deg, 0.55 at 80, 0.50 at 90, 0.46 from 100). All three are asked for."""
++    P = _E._P
++    y, k, b = rec.get("turn_yaw"), rec.get("kps"), rec.get("bbox")
++    if y is None or k is None or b is None or not rec.get("det"):
++        return None
++    off = _E._yaw_offset(k)
++    if off is None or off < float(P.get("turn_away_off", 2.6)) or float(y) < 40.0:
++        return False
++    read = float(y) >= float(P.get("turn_away", 82.0))
++    k = np.asarray(k, np.float32).reshape(-1, 2)
++    up = 0.5 * (k[0] + k[1]) - 0.5 * (k[3] + k[4])                       # mouth to eyes: the face's up direction (the eye line means nothing in profile)
++    if abs(float(np.degrees(np.arctan2(float(up[0]), -float(up[1]))))) > 28.0:
++        return read                                                     # (a tilted face: its box says nothing about its width)
++    box = float(b[2] - b[0]) / max(1.0, float(b[3] - b[1]))
++    if read:
++        return box <= float(P.get("turn_away_box", 0.53))
++    # from about 100 deg on the model's reading falls back to 50-60 deg (it takes the back of the cheek for a face turned less): there the two others decide alone,
++    # when both are clear
++    return off >= 3.0 and box <= float(P.get("turn_away_box_sure", 0.51))
++
++
++def _turn_gate(slot, g, timeline, fps, stay=False):
++    """v11.2.231 (SDOS-231): the opacity the turn rule of 11.2.213 gives a face on frame g, decided once per turn-away. The old rule's opacity followed the 3D
++    model's reading between 78 and 86 deg; that reading swings by 5-10 deg on a moving side view, so the person's own face came through and went, again and
++    again. Here the detections around the frame (before AND after it - the job has them) vote: most of them must show the head turned past profile
++    (_turned_away) before the own face is given back, and most must show the face in view before the replacement returns; each change is one even cross-fade.
++    stay: the face touches another one (11.2.215: the reading is too high there), so the replacement stays on - or comes back, by the same cross-fade."""
++    P = _E._P
++    try:
++        w = max(2, int(round(float(fps) * float(P.get("turn_win", 0.30)))))
++        v = [q for q in (_turned_away(r) for gg, r in timeline if abs(int(gg) - int(g)) <= w) if q is not None]
++        share = (sum(v) / float(len(v))) if v else None
++        st = _TURN_GATE.get(slot)
++        if st is None or int(g) - st[2] > int(round(float(fps))):
++            away = bool(v) and not stay and share >= 0.6
++            st = _TURN_GATE[slot] = [away, 0.0 if away else 1.0, int(g)]
++        if stay:
++            st[0] = False
++        elif share is not None:
++            if not st[0] and share >= float(P.get("turn_vote_away", 0.65)):
++                st[0] = True
++            elif st[0] and share <= float(P.get("turn_vote_back", 0.35)):
++                st[0] = False
++        step = max(1, int(g) - st[2]) / max(1.0, float(fps) * float(P.get("turn_xfade", 0.27)))
++        st[1] = max(0.0, st[1] - step) if st[0] else min(1.0, st[1] + step)
++        st[2] = int(g)
++        return float(st[1] * st[1] * (3.0 - 2.0 * st[1]))
++    except Exception as e:
++        logging.debug("turn gate skipped: %s", e)
++        return 1.0
++
++
+ _TURN_STATS = {"read": 0, "frames_given_back": 0, "frames_partly": 0, "past": 0, "contact_kept": 0}
+ 
+ 
+@@ -4507,7 +4566,10 @@
+         if s2 == slot or r2 is None or r2.get("kps") is None:
+             continue
+         if _bbox_iou(me["bbox"], r2["bbox"]) < 0.06:
+-            continue
++            # v11.2.231: two side views carried together (_SideHold) touch until they are apart: their boxes overlap by about this much all through a kiss, and
++            # the side rule went on and off with it
++            if not (me.get("side_held") and r2.get("side_held") and _SideHold._gap(me["bbox"], r2["bbox"]) < 0.03):
++                continue
+         out.append({"kps": r2["kps"], "lmk": r2.get("lmk"), "front": id(r2.get("lmk")) in front})
+     return out
+ 
+@@ -5094,6 +5156,267 @@
+ _HH = _HiddenHold()
+ 
+ 
++def _side_flow(prev_bgr, cur_bgr, kps, lmk, mate_prev, mate_cur, in_front=False):
++    """v11.2.231 (SDOS-231): how a side-view face touching another moved since the last frame, as a 2x3 similarity, from its own visible pixels only. Unlike _hh_flow:
++    nothing on the partner's side of the partner's own foremost edge is used (the nose and lips of a side view stick out of its outline, and their strong corners
++    gave this face the partner's motion), and the area reaches back over the ear, which moves with the head and is never covered in a kiss."""
++    try:
++        l = np.asarray(lmk, np.float32).reshape(-1, 2)
++        n = np.asarray(mate_prev, np.float32).reshape(-1, 2).mean(0) - l.mean(0)
++        n = n / (float(np.linalg.norm(n)) + 1e-6)                                    # toward the partner
++        x0, y0 = l.min(0)
++        x1, y1 = l.max(0)
++        w = float(max(x1 - x0, y1 - y0))
++        if w < 24.0:
++            return None
++        P = np.vstack([_hh_head(l), _hh_head(l) - n * 0.38 * w])                     # the face, its forehead, and the head behind it
++        H, W = prev_bgr.shape[:2]
++        pad = 0.12 * w
++        rx0, ry0 = int(max(0, P[:, 0].min() - pad)), int(max(0, P[:, 1].min() - pad))
++        rx1, ry1 = int(min(W, P[:, 0].max() + pad)), int(min(H, P[:, 1].max() + pad))
++        if rx1 - rx0 < 24 or ry1 - ry0 < 24 or cur_bgr.shape[:2] != (H, W):
++            return None
++        sc = float(min(1.0, 260.0 / w))
++        a = cv2.cvtColor(prev_bgr[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2GRAY)
++        b = cv2.cvtColor(cur_bgr[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2GRAY)
++        if sc < 1.0:
++            a = cv2.resize(a, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA)
++            b = cv2.resize(b, None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA)
++        off = np.float32([rx0, ry0])
++        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32)
++        along = (xx / sc + rx0) * n[0] + (yy / sc + ry0) * n[1]
++
++        def _edge(m):                                                                # where the partner begins, less room for its nose and lips
++            if in_front:                                                             # (the face in front is covered by nothing: up to its own foremost edge)
++                return float(np.percentile(l @ n, 96)) - 0.04 * w
++            return float(np.percentile(np.asarray(m, np.float32).reshape(-1, 2) @ n, 3)) - float(_E._P.get("side_edge", 0.16)) * w
++        m = np.zeros(a.shape[:2], np.uint8)
++        cv2.fillConvexPoly(m, cv2.convexHull(np.round((P - off) * sc).astype(np.int32)), 255)
++        m[along > _edge(mate_prev)] = 0
++        m = cv2.erode(m, np.ones((5, 5), np.uint8))
++        if int((m > 0).sum()) < 150:
++            return None
++        p0 = cv2.goodFeaturesToTrack(a, maxCorners=220, qualityLevel=0.008, minDistance=5, mask=m, blockSize=5)
++        if p0 is None or len(p0) < 12:
++            return None
++        lk = dict(winSize=(17, 17), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, 0.03))
++        p1, st1, _ = cv2.calcOpticalFlowPyrLK(a, b, p0, None, **lk)
++        p0r, st2, _ = cv2.calcOpticalFlowPyrLK(b, a, p1, None, **lk)
++        q0, q1 = p0.reshape(-1, 2), p1.reshape(-1, 2)
++        good = (st1.ravel() == 1) & (st2.ravel() == 1) & (np.linalg.norm(q0 - p0r.reshape(-1, 2), axis=1) < 1.0)
++        good &= ((q1 / sc + off) @ n) < _edge(mate_cur) + 0.04 * w
++        if int(good.sum()) < 10:
++            return None
++        q0, q1 = q0[good], q1[good]
++        A, inl = cv2.estimateAffinePartial2D(q0, q1, method=cv2.RANSAC, ransacReprojThreshold=1.5, maxIters=400, confidence=0.99)
++        if A is None or inl is None or int(inl.sum()) < max(8, int(0.4 * len(q0))):
++            return None
++        inl = inl.ravel().astype(bool)
++        A = _hh_sim_fit(q0[inl], q1[inl]).astype(np.float64)
++        s_, rot = float(np.hypot(A[0, 0], A[1, 0])), float(np.degrees(np.arctan2(A[1, 0], A[0, 0])))
++        if float(q0[inl].std(axis=0).max()) < 0.07 * w * sc or abs(s_ - 1.0) > 0.04 or abs(rot) > 4.0:
++            t = np.median(q1[inl] - q0[inl], axis=0)
++            A = np.array([[1.0, 0.0, t[0]], [0.0, 1.0, t[1]]])
++        Al = A[:, :2]
++        return np.hstack([Al, (A[:, 2] / sc + off - Al @ off).reshape(2, 1)]).astype(np.float32)
++    except Exception as e:
++        logging.debug("side-view flow skipped: %s", e)
++        return None
++
++
++class _SideHold:
++    """v11.2.231 (SDOS-231): where two faces in side view are while they touch (a kiss in profile).
++
++    Measured on two rendered heads kissing in profile (stages.py): the detector fits a whole, narrower face into the part of a partly covered face it can still
++    see, so that face's 5 points lie 20-54 px (0.16-0.38 of its height) AWAY FROM THE PARTNER, differently on every frame: its paint slid onto the cheek and
++    ear, shook, and left the mouth and nose showing the original. _HiddenHold does not take side-view pairs (a side view's outline is no cover).
++
++    From just before the faces touch until they are apart again each face is carried by the motion of its OWN visible pixels from frame to frame (_hh_flow, the
++    partner's head left out, _side_flow). The detector corrects it, but a correction that points away from the partner - the way a squeezed reading errs - counts for almost
++    nothing; one toward the partner, and any while the face is still clear of the partner, counts in full. A face in front is read right by the detector and so
++    simply stays with it. If the pixels cannot be followed the face moves with its partner: heads that touch move together."""
++
++    def __init__(self):
++        self.reset()
++
++    def reset(self):
++        self.prev = None
++        self.act = {}
++        self.over = {}
++        self.last_g = None
++        self.mem, self.stt = {}, {"identity": 0, "seen": 0, "size": 0, "changes": 0}
++        self.stats = {"frames": 0, "faces": 0, "flow": 0, "with_partner": 0, "handed": 0, "max_off": 0.0}
++
++    @staticmethod
++    def enabled():
++        return bool(int(_E._P.get("side_hold", 1) or 0))
++
++    def apply(self, records, g):
++        ov = self.over.get(int(g))
++        if ov:
++            for slot, (kps, bbox, lmk) in ov.items():
++                r = records.get(slot)
++                if r is not None:
++                    r = dict(r)
++                    r["kps"], r["bbox"], r["side_held"] = kps.copy(), bbox.copy(), True
++                    if lmk is not None:
++                        r["lmk"] = lmk.copy()
++                    records[slot] = r
++        return records
++
++    @staticmethod
++    def _gap(a, b):
++        """How far apart two boxes are sideways and up-down, in widths of the smaller face (negative: they overlap)."""
++        w = float(max(8.0, min(a[2] - a[0], b[2] - b[0])))
++        return max(max(a[0], b[0]) - min(a[2], b[2]), max(a[1], b[1]) - min(a[3], b[3])) / w
++
++    def step(self, g, frame, records, is_cut=False):
++        """Frames in order, once each; ``records``: the job's own geometry of frame g (never changed here)."""
++        g = int(g)
++        if self.last_g is not None and g <= self.last_g:
++            return
++        cont = self.last_g == g - 1 and self.prev is not None and not is_cut
++        self.last_g = g
++        if not cont:
++            self.act, self.mem = {}, {}
++        try:                                         # who is in front, on the detector's own boxes (the covered face's is squeezed: that is what tells)
++            rel = _front_relations(records, g, mem=self.mem, stt=self.stt) if len(records) >= 2 else {}
++        except Exception:
++            rel = {}
++        front = {(a_ if lo else b_) for (a_, b_), lo in rel.items()} - {(b_ if lo else a_) for (a_, b_), lo in rel.items()}
++        P = _E._P
++        near, apart = float(P.get("side_near", 0.10)), float(P.get("side_apart", 0.18))
++        cur = {q: r for q, r in records.items() if r.get("lmk") is not None and r.get("kps") is not None}
++        box = {q: (self.act[q]["bbox"] if q in self.act else r["bbox"]) for q, r in cur.items()}
++        mate = {}
++        for a in cur:
++            best = min(((self._gap(box[a], box[b]), b) for b in cur if b != a), default=None)
++            if best is not None:
++                mate[a] = best
++        out, moved = {}, {}
++        for q in list(self.act):
++            if q not in cur:
++                self.act[q]["gone"] = self.act[q].get("gone", 0) + 1
++                if self.act[q]["gone"] > 5:
++                    del self.act[q]
++        yaw_min = float(P.get("side_yaw", 0.45))
++        for q, r in cur.items():
++            st, (gap, m) = self.act.get(q), mate.get(q, (9.0, None))
++            if st is None:
++                yo, ym = _E._yaw_offset(r["kps"]), (None if m is None else _E._yaw_offset(cur[m]["kps"]))
++                if not (m is not None and gap < near and r.get("det") and yo is not None and yo >= yaw_min and ((ym is not None and ym >= yaw_min) or m in self.act)):
++                    continue
++                self.act[q] = dict(kps=np.asarray(r["kps"], np.float32).copy(), lmk=np.asarray(r["lmk"], np.float32).copy(), bbox=np.asarray(r["bbox"], np.float32).copy(),
++                                   far=0, vel=np.zeros(2, np.float32), new=True)
++        for q, st in list(self.act.items()):
++            if q not in cur or st.pop("new", False):
++                continue
++            m = mate.get(q, (9.0, None))[1]
++            A = None
++            if cont and m is not None:
++                o_prev = st["mate_lmk"] if st.get("mate_lmk") is not None else cur[m]["lmk"]
++                A = _side_flow(self.prev, frame, st["kps"], st["lmk"], o_prev, cur[m]["lmk"], in_front=q in front)
++            c0 = st["kps"].mean(0)
++            if A is not None and float(np.linalg.norm(_hh_apply(A, [c0])[0] - c0)) > 0.25 * float(max(8.0, st["bbox"][2] - st["bbox"][0])):
++                A = None
++            moved[q] = A
++        for q, st in list(self.act.items()):
++            if q not in moved:
++                continue
++            r, (gap, m) = cur[q], mate.get(q, (9.0, None))
++            A = moved[q]
++            if A is None:
++                B = moved.get(m)
++                if B is not None:
++                    c = st["kps"].mean(0)
++                    t = _hh_apply(B, [c])[0] - c
++                    self.stats["with_partner"] += 1
++                else:
++                    t = 0.7 * st["vel"]
++                A = np.float32([[1, 0, t[0]], [0, 1, t[1]]])
++            else:
++                self.stats["flow"] += 1
++            self._move(st, A)
++            fw = float(max(8.0, st["bbox"][2] - st["bbox"][0]))
++            if r.get("det"):
++                d = np.asarray(r["kps"], np.float32).mean(0) - st["kps"].mean(0)
++                off = float(np.linalg.norm(d)) / fw
++                self.stats["max_off"] = max(self.stats["max_off"], off)
++                if m is None or gap >= apart:
++                    st["far"] += 1
++                    w = 0.25 + 0.15 * st["far"]                              # clear of the partner: back onto the detector within a few frames
++                    if w >= 1.0:
++                        del self.act[q]
++                        self.stats["handed"] += 1
++                        continue
++                    self._toward(st, r, w)
++                else:
++                    st["far"] = 0
++                    om = self.act[m]["lmk"] if m in self.act else np.asarray(cur[m]["lmk"], np.float32)
++                    up = 0.5 * (st["kps"][0] + st["kps"][1]) - 0.5 * (st["kps"][3] + st["kps"][4])
++                    up = up / (float(np.linalg.norm(up)) + 1e-6)
++                    pk = self.act[m]["kps"] if m in self.act else np.asarray(cur[m]["kps"], np.float32)
++                    n = _E._facing(st["kps"], up) - _E._facing(pk, up)       # toward the partner: they look at each other (the 5 points of two mouths that meet all but
++                    if float(np.linalg.norm(n)) < 1.0:                       # coincide, so the stretch between them says nothing)
++                        n = om.mean(0) - st["lmk"].mean(0)
++                        n = n - 0.8 * float(n @ up) * up
++                    n = n / (float(np.linalg.norm(n)) + 1e-6)
++                    along = float(d @ n)
++                    side = d - along * n
++                    k_t, k_a, k_s = float(P.get("side_pull", 0.30)), float(P.get("side_pull_away", 0.02)), float(P.get("side_pull_across", 0.06))
++                    clear = float(np.clip((gap + 0.02) / 0.10, 0.0, 1.0))    # 1 = still clear of the partner: the reading is whole
++                    agree = float(np.clip((0.07 - off) / 0.04, 0.0, 1.0))    # 1 = the reading is where the pixels say: it is whole too (the face in front)
++                    f = 1.0 if q in front else max(clear, agree)             # the detector reads the face in front right: nothing covers it
++                    ka, ks = k_a + (k_t - k_a) * f, k_s + (k_t - k_s) * f
++                    t = n * along * (k_t if along > 0 else ka) + side * ks
++                    # a squeezed reading is at most about a third of a face off: anything beyond that is the carry's own error, and is taken back
++                    over = off - float(P.get("side_max_off", 0.34))
++                    if over > 0.0:
++                        t = t + d / (off + 1e-6) * min(over, 0.10)
++                    self._move(st, np.float32([[1, 0, t[0]], [0, 1, t[1]]]))
++                    if f > 0.0:
++                        self._toward(st, r, 0.25 * f, centre=False)          # size and shape from a whole reading only
++            c1 = st["kps"].mean(0)
++            st["vel"] = 0.6 * st["vel"] + 0.4 * (c1 - st.get("c", c1))
++            st["c"] = c1
++        for q, st in self.act.items():
++            m = mate.get(q, (9.0, None))[1]
++            st["mate_lmk"] = None if m is None else np.array(self.act[m]["lmk"] if m in self.act else cur[m]["lmk"], np.float32)
++            if q in cur:
++                out[q] = (st["kps"].copy(), st["bbox"].copy(), st["lmk"].copy())
++                self.stats["faces"] += 1
++        if out:
++            self.over[g] = out
++            self.stats["frames"] += 1
++        self.prev = frame
++        if len(self.over) > 1200:
++            for k_ in sorted(self.over)[:-600]:
++                del self.over[k_]
++
++    @staticmethod
++    def _move(st, A):
++        sc = float(np.hypot(A[0, 0], A[1, 0]))
++        bb = st["bbox"]
++        cc = _hh_apply(A, [[(bb[0] + bb[2]) * 0.5, (bb[1] + bb[3]) * 0.5]])[0]
++        hw, hh = (bb[2] - bb[0]) * 0.5 * sc, (bb[3] - bb[1]) * 0.5 * sc
++        st["bbox"] = np.float32([cc[0] - hw, cc[1] - hh, cc[0] + hw, cc[1] + hh])
++        st["kps"], st["lmk"] = _hh_apply(A, st["kps"]), _hh_apply(A, st["lmk"])
++
++    @staticmethod
++    def _toward(st, r, w, centre=True):
++        """The carried face a share w nearer the detector's reading; centre=False: its shape and size only, not its place."""
++        c = st["kps"].mean(0)
++        cd = np.asarray(r["kps"], np.float32).mean(0)
++        t = np.zeros(2, np.float32) if centre else (c - cd)
++        st["kps"] = (st["kps"] * (1 - w) + (np.asarray(r["kps"], np.float32) + t) * w).astype(np.float32)
++        if np.shape(r["lmk"]) == np.shape(st["lmk"]):
++            st["lmk"] = (st["lmk"] * (1 - w) + (np.asarray(r["lmk"], np.float32) + t) * w).astype(np.float32)
++        st["bbox"] = (st["bbox"] * (1 - w) + (np.asarray(r["bbox"], np.float32) + np.float32([t[0], t[1], t[0], t[1]])) * w).astype(np.float32)
++
++
++_SH = _SideHold()
++
++
+ def _contact_apart(faces, tracker):
+     """v11.2.176 (SDOS-176, from v11.2.144): pairs of detections that are two different people, by the tracker's geometry. In a
+     side-view kiss the partner fills half of a face's ArcFace crop, so the two embeddings agree at 0.8-0.9 and the de-duplication
+@@ -5229,6 +5552,22 @@
+         logging.debug("arc verify skipped: %s", _e)
+ 
+ 
++def _cont_patches(frm, faces):
++    """v11.2.231 (SDOS-231): a small grey picture of each detection's box, kept on the face: the tracker's continuity rule compares it with the last look's."""
++    try:
++        h, w = frm.shape[:2]
++        for f in faces or []:
++            b = np.asarray(f.bbox, np.float32).reshape(-1)[:4]
++            side = 1.25 * float(max(b[2] - b[0], b[3] - b[1])); cx, cy = 0.5 * float(b[0] + b[2]), 0.5 * float(b[1] + b[3])
++            x1, y1, x2, y2 = int(max(0, cx - side / 2)), int(max(0, cy - side / 2)), int(min(w, cx + side / 2)), int(min(h, cy + side / 2))
++            if x2 - x1 < 12 or y2 - y1 < 12:
++                continue
++            p = cv2.resize(cv2.cvtColor(frm[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY), (32, 32), interpolation=cv2.INTER_AREA)
++            f._patch = cv2.GaussianBlur(p, (0, 0), 1.2).astype(np.float32)
++    except Exception as e:
++        logging.debug("continuity patches skipped: %s", e)
++
++
+ def _persistent_track_pairs(faces, smap, refs, tracker, max_faces, frame_shape=None,
+                             dt_frames=1.0):
+     """Associate detections to replacement slots via the v11 MultiFaceTracker.
+@@ -5997,6 +6336,44 @@
+             logging.debug("space health (end) skipped: %s", _e)
+ 
+ 
++def _make_readable(vp, tell=None):
++    """v11.2.231 (SDOS-231): a video OpenCV's own decoder cannot read (AV1 above all: OpenCV's bundled build has only the hardware decoder for it) is converted
++    once, in place, with the system ffmpeg, which decodes it in software. Such a job used to end at once with "Output video invalid or empty". A video whose
++    first frame can be read is not touched. Returns True when it was converted; raises with a clear message when it cannot be read either way."""
++    cap = cv2.VideoCapture(vp)
++    try:
++        ok, f = cap.read() if cap.isOpened() else (False, None)
++    finally:
++        cap.release()
++    if ok and f is not None:
++        return False
++    if tell is not None:
++        tell("Converting the video to a format this Space can read…")
++    tmp = vp + ".conv.mp4"
++    t0 = time.time()
++    try:
++        r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", vp, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast",
++                            "-crf", "14", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp],
++                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=3 * 3600)
++        cap = cv2.VideoCapture(tmp)
++        try:
++            ok, f = cap.read() if cap.isOpened() else (False, None)
++        finally:
++            cap.release()
++        if r.returncode != 0 or not ok or f is None:
++            raise RuntimeError("This video could not be read (%s). Convert it to H.264 (MP4) and send it again."
++                               % ((r.stderr or b"").decode("utf-8", "replace").strip().splitlines() or ["unknown format"])[-1][:160])
++        os.replace(tmp, vp)
++        logging.info("VIDEO: OpenCV could not read this video (AV1 or similar) - converted to H.264 with ffmpeg in %.0f s (SDOS-231)", time.time() - t0)
++        return True
++    finally:
++        try:
++            if os.path.exists(tmp):
++                os.remove(tmp)
++        except Exception:
++            pass
++
++
+ def _run_job_body_inner(jid, src_paths, vp, cfg):
+     def u(p, m):
+         with _lock:
+@@ -6309,6 +6686,7 @@
+                      _src_gender)
+         _FRONT_MEM.clear(); _FRONT_NOW.clear()
+         _HH.reset()                                        # v11.2.210
++        _SH.reset()                                        # v11.2.231
+         for _tk_ in _TURN_STATS:                           # v11.2.213
+             _TURN_STATS[_tk_] = 0
+         for _uk_ in getattr(_E, "UPRIGHT_STATS", {}):      # v11.2.215
+@@ -6316,6 +6694,8 @@
+         _E.TURNWARP_STATS.update(warped=0, deg_sum=0.0, max=0.0, reduced=0, dropped=0, no_lips=0, contact=0)      # v11.2.229
+         _E._TURN_SIGN.clear()
+         _E._TURN_D.clear()
++        _E._TURN_SC.clear()
++        _TURN_GATE.clear()
+         for _sk_ in _E.SIDE_STATS:
+             _E.SIDE_STATS[_sk_] = 0
+         _ARC_STATS.update(reused=0, frames=0, blocked=0)   # v11.2.203: per job
+@@ -6494,6 +6874,7 @@
+             _startup_confirm[0] = 3
+         # Couple: keep per-slot ref embeddings for Hungarian (already passed via refs)
+ 
++        _make_readable(vp, tell=lambda m: u(7, m))                  # v11.2.231: AV1 and the like
+         cap = cv2.VideoCapture(vp)
+         src_fps = cap.get(cv2.CAP_PROP_FPS) or 30
+         total_src_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+@@ -7376,6 +7757,7 @@
+                             continue
+ 
+                     if multi_face_safe:
++                        _cont_patches(frm, faces)                      # v11.2.231: the picture in each box, for the tracker's continuity rule
+                         pairs = _persistent_track_pairs(
+                             faces, smap, refs, _tracker, max_faces,
+                             frame_shape=frm.shape if frm is not None else None,
+@@ -8252,6 +8634,8 @@
+                 out = _records_raw(g)
+                 if _hh_on:
+                     out = _HH.apply(out, g)
++                if _sh_on:
++                    out = _SH.apply(out, g)              # v11.2.231: two side views in contact
+                 return out
+ 
+             def _records_raw(g):
+@@ -8298,6 +8682,14 @@
+             # v11.2.210 (SDOS-210): before any swap of this chunk, the frames in order - which face is partly hidden
+             # behind another, and where it really is (see _HiddenHold). The swap crop and the painting then use it.
+             _hh_on = False
++            _sh_on = False
++            if multi_face_safe and _SideHold.enabled():
++                try:
++                    for k in range(n):
++                        _SH.step(gidx[k], cframes[k], _records_raw(gidx[k]), is_cut=int(gidx[k]) in _cut_gs)
++                    _sh_on = True
++                except Exception as _she:
++                    logging.debug("side-view carry skipped: %s", _she)
+             if multi_face_safe and _HiddenHold.enabled():
+                 try:
+                     for k in range(n):
+@@ -8827,7 +9219,15 @@
+                     # 3D-landmark model reads a kissing face 8-15 deg more turned than it is (the other face hides its far side),
+                     # so at a real 57-77 deg it read 78-86 and the replacement gave way and came back - the original face showing
+                     # in and out through the kiss
+-                    if _tw < 0.999 and _tc_on and (int(g) - int(_turn_contact_g.get(slot, -10 ** 9))) <= _tc_hold:
++                    _touch_now = _tc_on and (int(g) - int(_turn_contact_g.get(slot, -10 ** 9))) <= _tc_hold
++                    if bool(int(_E._P.get("turn_fade", 1))) and bool(int(_E._P.get("turn_steady", 1))):
++                        _tl_g = _geom_hist.get(slot) or []
++                        if _cut_list:
++                            _tl_g = [(gg, rr) for (gg, rr) in _tl_g if _shot_lo(g) <= gg < _shot_hi(g)]
++                        if _touch_now and _tw < 0.999:
++                            _TURN_STATS["contact_kept"] += 1
++                        _tw = _turn_gate(slot, g, _tl_g, out_fps, stay=_touch_now)          # v11.2.231
++                    elif _tw < 0.999 and _touch_now:
+                         _tw = 1.0
+                         _TURN_STATS["contact_kept"] += 1
+                     if _tw < 0.999:
+@@ -8846,7 +9246,7 @@
+                         # v11.2.176: steady front / behind (v11.2.210: decided on the job's own geometry, as before - not
+                         # on the carried position of a hidden face)
+                         _FRONT_NOW.update(_front_relations(
+-                            _records_raw(g) if (_hh_on and int(g) in _HH.over) else records, g))
++                            _records_raw(g) if ((_hh_on and int(g) in _HH.over) or (_sh_on and int(g) in _SH.over)) else records, g))
+                 except Exception as _fe:
+                     _FRONT_NOW.clear()
+                     logging.debug("front order skipped: %s", _fe)
+@@ -9055,6 +9455,11 @@
+             logging.info("FRONT/BEHIND: decided by identity on %d face-pair frames, by sight on %d, by size (held) on %d; changes %d",
+                          _FRONT_STATS["identity"], _FRONT_STATS["seen"], _FRONT_STATS["size"], _FRONT_STATS["changes"])
+             # v11.2.210 (SDOS-210): faces in contact
++            _ss = _SH.stats
++            logging.info("SIDE-HOLD: two faces in side view touching on %d frames; each placed by its own visible pixels (%d face-frames followed, %d moved with the "
++                         "partner); the detector's reading was up to %.2f face widths off; handed back %d times (SDOS-231)", _ss["frames"], _ss["flow"], _ss["with_partner"], _ss["max_off"], _ss["handed"])
++            logging.info("CONTINUITY: faces that could not be recognised (side view, bent, blurred) kept as the person they were a moment ago %d times (SDOS-231)",
++                         int(getattr(_tracker, "cont_n", 0) or 0))
+             _hs = _HH.stats
+             if int(_hs.get("frames", 0)) > 0 or int(_E.SIDE_STATS.get("frames", 0)) > 0:
+                 logging.info(
+diff -u -x __pycache__ v11.2.230_TurnWarp/swap_engine.py v11.2.231_SteadySide/swap_engine.py
+--- v11.2.230_TurnWarp/swap_engine.py	2026-12-12 04:48:55.213716572 +0000
++++ v11.2.231_SteadySide/swap_engine.py	2026-12-24 01:25:16.957839507 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.230-turnwarp"
++ENGINE_VERSION = "aequus-1.2.231-steadyside"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
+@@ -208,6 +208,11 @@
+     # v11.2.210 (SDOS-210) two faces touching, both in side view (a kiss in profile). Both faces fill each face's crop; the
+     # occlusion model then takes one or the other as "the face" from frame to frame, and a landmark outline drawn on a side
+     # view reaches over the partner. 0 = 11.2.209 exactly.
++    "side_edge_line": 1,            # v11.2.231 (SDOS-231): ... along the faces, at the edge of the one in front (0 = 11.2.210's line across the centres)
++    "side_front_room": 0.08,        # ... the face in front keeps this much room before its outline (nose, lips), share of the crop
++    "side_back_reach": 0.10,        # ... the face behind goes this far past the front one's edge where that one's outline leaves room
++    "side_back_gap": 0.02,          # ... the front face's outline widened by this
++    "side_fill": 0.55,              # the partner's side is this dark (times this face's colour) in the picture the face map is made from
+     "contact_side": 1,              # each face is painted on its own side of the line between the two faces only...
+     "contact_side_yaw": 0.45,       # ...when both are turned at least this much (the nose's offset in eye distances, as profile_lo)
+     "contact_side_soft": 0.03,      # softness of that line (fraction of the crop)
+@@ -252,6 +257,15 @@
+     "turn_lo": 78.0,                 # the replacement starts to give way here...
+     "turn_hi": 86.0,                 # ...and is gone here (raised cosine between)
+     "turn_check": 0.40,              # the model is asked only when the 5 points' nose offset is this many eye distances (~38 deg+)
++    "turn_steady": 1,                # v11.2.231 (SDOS-231): one decision per turn-away instead of an opacity that follows every reading (0 = 11.2.230)
++    "turn_away": 82.0,               # ... a detection shows a head turned past profile when the 3D model reads at least this ...
++    "turn_away_off": 2.6,            # ... AND its 5 points' nose offset is at least this many eye distances (profile 0.5-2.3, past it 3 and more) ...
++    "turn_away_box": 0.53,           # ... AND its box is at most this wide for its height (0.55 at 80 deg, 0.50 at 90, 0.46 from 100)
++    "turn_away_box_sure": 0.51,      # ... or, whatever the model reads (past 100 deg it reads 50-60 again), a box this narrow with a nose offset of 3 and more
++    "turn_vote_away": 0.65,          # ... the own face is given back when this share of the detections around the frame shows that ...
++    "turn_vote_back": 0.35,          # ... and the replacement comes back when at most this share still does
++    "turn_win": 0.30,                # ... readings from this long before to this long after the frame (s)
++    "turn_xfade": 0.27,              # ... each change is one cross-fade this long (s)
+     "turn_ema_up": 0.70,             # smoothing on the track: a reading more turned than the last counts this much...
+     "turn_ema_down": 0.50,           # ...a less turned one this much
+     # v11.2.214 (SDOS-214): an object at the mouth or chin (an ice cream bar half in the open mouth, a cone, a spoon) is taken out of the picture
+@@ -270,10 +284,12 @@
+                                      # 3D-landmark model reads such a face 8-15 deg more turned than it is (0 = 11.2.214)
+     "turn_contact_hold": 0.5,        # ... and for this long (s) after the faces part
+     # v11.2.229 (SDOS-229): the swapped face re-projected as if turned further, so its eyes and lips are drawn at the head's angle
+-    "turn_warp": 1,                  # 0 = 11.2.228
++    "turn_warp": 0,                  # 0 = 11.2.228. v11.2.231: OFF - on a real swap at 78-86 deg the mouth was moved out of the paint and vanished (SDOS-231)
+     "turn_warp_cap": 55.0,           # the swap network draws a face's features as for a head turned at most about this far (deg) ...
+     "turn_warp_keep": 0.85,          # the extra turn is cut back until the share of the lips that is painted is at least this much of what it was without the correction
+     "turn_warp_min_lips": 40.0,      # no distinct lips in the mouth rows (their weighted redness is under this): the picture is left alone
++    "turn_warp_up": 0.05,            # v11.2.231: the strength rises at most this much a frame ...
++    "turn_warp_down": 0.20,          # ... and falls at most this much
+     "turn_warp_smooth": 0.5,         # smoothing of the extra turn from frame to frame (1 = none)
+     "turn_warp_gain": 0.75,          # ... each degree the head is turned beyond it is added to the drawn face's turn, times this ...
+     "turn_warp_max": 30.0,           # ... but at most this many degrees
+@@ -399,6 +415,14 @@
+     # the right question is not "is this above an absolute number" but "which
+     # person is this, relative to the others", which is easy: different people
+     # sit near 0 against each other's locks.
++    "cont_admit": 1,          # v11.2.231 (SDOS-231): a face that continues this person's face of the last look(s) is this person, recognisable or not (0 = 11.2.230)
++    "cont_gap": 8,            # ... the last look at most this many detector calls ago
++    "cont_gap_long": 45,      # ... or up to this many, when the picture fits as well as cont_ncc_long
++    "cont_ncc_long": 0.72,
++    "cont_iou": 0.45,         # ... its box overlapping that one this much
++    "cont_ncc": 0.55,         # ... the picture in the box correlating with that one's this much
++    "cont_other": 0.35,       # ... and not a face that reads as another person here by this much ...
++    "cont_other_sure": 0.60,  # ... or by this much when it was there on the last looks and looks the same
+     "trk_rel_floor": 0.25,    # never admit below this, however clear the margin
+     "trk_rel_margin": 0.15,   # must beat EVERY other identified slot by this much
+     "trk_rel_confirm": 2,     # consecutive, spatially consistent detections required
+@@ -2315,6 +2339,67 @@
+         return None
+ 
+ 
++def _facing(k, up):
++    """The way a side-view face looks, across its up direction (unit vector): from the middle of its eyes to its nose."""
++    f = np.asarray(k[2], np.float32) - 0.5 * (np.asarray(k[0], np.float32) + np.asarray(k[1], np.float32))
++    f = f - float(f @ up) * up
++    return f / (float(np.linalg.norm(f)) + 1e-6)
++
++
++def _own_side_edge(kps, lmk, pkps, plmk, M, size, partner_front):
++    """v11.2.231 (SDOS-231): as _own_side, but along the faces. The line of 11.2.210 stood at right angles to the stretch between the two faces' centres: with one
++    head a little higher than the other it tilted and cut diagonally through both faces, a different way on every frame - forehead or chin of each showed the
++    original. Two people kissing in profile are divided by a line that runs the way their faces are upright, where the face IN FRONT ends: that face is not cut
++    at all, the one behind up to that edge, less the front face's own outline (its nose and lips reach over the line)."""
++    try:
++        A = np.asarray(M, np.float32).reshape(2, 3)
++        ap = lambda p: np.asarray(p, np.float32).reshape(-1, 2) @ A[:, :2].T + A[:, 2]
++        a, b, la, lb = ap(kps), ap(pkps), ap(lmk), ap(plmk)
++        up = np.zeros(2, np.float32)
++        for q in (a, b):
++            v = 0.5 * (q[0] + q[1]) - 0.5 * (q[3] + q[4])                        # mouth to eyes
++            up += v / (float(np.linalg.norm(v)) + 1e-6)
++        if float(np.linalg.norm(up)) < 0.6:
++            return None                                                          # (one of them upside down against the other: the old line)
++        up /= float(np.linalg.norm(up))
++        n = _facing(b, up) - _facing(a, up)                                      # from the partner to this face: they look at each other
++        d = la.mean(0) - lb.mean(0)
++        d = d - float(d @ up) * up
++        if float(np.linalg.norm(n)) < 1.0 or float(n @ d) < -0.10 * size * float(np.linalg.norm(n)):
++            n = d                                                                # not facing each other (one kisses the other's cheek from behind): by where they are
++            if float(np.linalg.norm(n)) < 0.03 * size:
++                return None
++        n /= float(np.linalg.norm(n))
++        yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
++        along = xx * n[0] + yy * n[1]
++        soft = max(1.0, float(_P.get("contact_side_soft", 0.03)) * size)
++        if not partner_front:
++            edge = float(np.percentile(la @ n, 2)) - float(_P.get("side_front_room", 0.08)) * size
++            return np.clip(0.5 + (along - edge) / (2.0 * soft), 0.0, 1.0).astype(np.float32)
++        edge = float(np.percentile(lb @ n, 97))
++        w = np.clip(0.5 + (along - (edge - float(_P.get("side_back_reach", 0.10)) * size)) / (2.0 * soft), 0.0, 1.0)
++        t0, h = float((lb @ -up).min()), float(np.ptp(lb @ up))                  # the front face's outline, with a forehead
++        fh = lb[(lb @ -up) < t0 + 0.35 * h] + up * 0.32 * h
++        hull = np.zeros((size, size), np.uint8)
++        cv2.fillConvexPoly(hull, cv2.convexHull(np.round(np.vstack([lb, fh])).astype(np.int32)), 255)
++        k = int(max(1, round(float(_P.get("side_back_gap", 0.02)) * size)))
++        hull = cv2.dilate(hull, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1)))
++        g = int(max(3, round(0.04 * size))) | 1
++        return (w * (1.0 - cv2.GaussianBlur(hull.astype(np.float32) / 255.0, (g, g), 0))).astype(np.float32)
++    except Exception:
++        return None
++
++
++def _hide_partner(aligned_bgr, side):
++    """v11.2.231: the crop with the partner's side filled with this face's own mean colour, for the face map: shown both heads, the map takes either for the face."""
++    own = side > 0.6
++    if int(own.sum()) < 200:
++        return aligned_bgr
++    col = np.median(aligned_bgr[own], axis=0) * float(_P.get("side_fill", 0.55))
++    w = side[..., None]
++    return np.clip(aligned_bgr.astype(np.float32) * w + col * (1.0 - w), 0, 255).astype(np.uint8)
++
++
+ def profile_mask(aligned_bgr, pts_aligned, size, side=None, track=None):
+     """Paint weight for an extreme side view: the visible face's own outline, None when it cannot be built.
+ 
+@@ -2334,7 +2419,7 @@
+             d = int(max(1, round(size * 0.04)))
+             hm = cv2.dilate(hm, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * d + 1, 2 * d + 1)))
+             hull = hm.astype(np.float32) / 255.0
+-        m = occ_net_raw(aligned_bgr)
++        m = occ_net_raw(aligned_bgr if side is None or not bool(int(_P.get("side_edge_line", 1))) else _hide_partner(aligned_bgr, side))
+         if side is not None and hull is not None:
+             own = (hull > 0.5) & (side > 0.5)
+             seg = None
+@@ -3259,8 +3344,12 @@
+                         _yp = _yaw_offset(_pk)
+                         if _yp is None or _yp < _sy:
+                             continue
+-                        _w = _own_side(face.kps, _pk, M, size,
+-                                       bias=(-1.0 if _pp.get("front") else 1.0) * float(_P.get("contact_side_bias", 0.0)))
++                        _w = None
++                        if bool(int(_P.get("side_edge_line", 1))) and _pp.get("lmk") is not None and getattr(face, "landmark_2d_106", None) is not None:
++                            _w = _own_side_edge(face.kps, face.landmark_2d_106, _pk, _pp.get("lmk"), M, size, bool(_pp.get("front")))      # v11.2.231
++                        if _w is None:
++                            _w = _own_side(face.kps, _pk, M, size,
++                                           bias=(-1.0 if _pp.get("front") else 1.0) * float(_P.get("contact_side_bias", 0.0)))
+                         if _w is None:
+                             continue
+                         _side = _w if _side is None else np.minimum(_side, _w)
+@@ -3725,9 +3814,6 @@
+         try:
+             if not bool(int(_P.get("turn_warp", 1))):
+                 return 0.0, 1.0
+-            if getattr(face, "_partners", None):                # a face touching another (a kiss): the contact edge and the chin are placed by the rules of 11.2.210-215, not touched here
+-                TURNWARP_STATS["contact"] += 1
+-                return 0.0, 1.0
+             y = getattr(face, "_turn_yaw_now", None)
+             if y is None:
+                 y = getattr(track, "turn_yaw", None) if track is not None else None
+@@ -3769,26 +3855,46 @@
+         none keeps it, or there are no distinct lips to judge by: the picture is left exactly as it was (the 11.2.228 picture)."""
+         try:
+             d, sign = self._turn_amount(face, M, track)
++            key = id(track) if track is not None else None
++            cur = _TURN_SC.get(key) if key is not None else None            # v11.2.231: the strength used on this face's last frame
++            contact = bool(getattr(face, "_partners", None))
+             if d < 0.5:
++                if key is not None:
++                    _TURN_SC.pop(key, None)
+                 return fake
+-            b_in, b_all = _lip_mass(fake, mask)
+-            if b_all < float(_P.get("turn_warp_min_lips", 40.0)):
+-                TURNWARP_STATS["no_lips"] += 1
++            allowed, base_ok = 0.0, False
++            if not contact:
++                b_in, b_all = _lip_mass(fake, mask)
++                base_ok = b_all >= float(_P.get("turn_warp_min_lips", 40.0))
++                if base_ok:
++                    b_ret = b_in / b_all                                    # the share of the lips painted now (11.2.228's picture)
++                    keep = float(_P.get("turn_warp_keep", 0.85))
++                    for sc in (1.0, 0.75, 0.5, 0.3):
++                        c_in, c_all = _lip_mass(turn_warp_fake(fake, d * sc, sign), mask)
++                        if c_all > 1e-3 and (c_in / c_all) >= keep * b_ret:     # (the lips get narrower when turned - that is the point; what must not happen is more of them outside the paint)
++                            allowed = sc
++                            break
++                    TURNWARP_STATS["dropped"] += int(allowed <= 0.0)
++                    TURNWARP_STATS["reduced"] += int(0.0 < allowed < 0.999)
++                else:
++                    TURNWARP_STATS["no_lips"] += 1
++                    allowed = float(cur) if cur is not None else 0.0        # nothing to judge by on this frame: stay as on the last one
++            else:
++                TURNWARP_STATS["contact"] += 1
++            # v11.2.231 (SDOS-231): the strength moves toward what is allowed, down quicker than up, and never jumps: chosen anew on every frame (11.2.230)
++            # it went 1 - .5 - 0 - .75 on a moving side view, and the mouth twitched
++            up, down = float(_P.get("turn_warp_up", 0.05)), float(_P.get("turn_warp_down", 0.20))
++            if cur is None:
++                cur = 0.0
++            cur = min(allowed, cur + up) if allowed >= cur else max(allowed, cur - down)
++            if key is not None:
++                _TURN_SC[key] = cur
++            if d * cur < 0.5:
+                 return fake
+-            b_ret = b_in / b_all                                # the share of the lips painted now (11.2.228's picture)
+-            keep = float(_P.get("turn_warp_keep", 0.85))
+-            for sc in (1.0, 0.75, 0.5, 0.3):
+-                cand = turn_warp_fake(fake, d * sc, sign)
+-                c_in, c_all = _lip_mass(cand, mask)
+-                if c_all > 1e-3 and (c_in / c_all) >= keep * b_ret:        # (the lips get narrower when turned - that is the point; what must not happen is more of them outside the paint)
+-                    TURNWARP_STATS["warped"] += 1
+-                    TURNWARP_STATS["deg_sum"] += d * sc
+-                    TURNWARP_STATS["max"] = max(TURNWARP_STATS["max"], d * sc)
+-                    if sc < 0.999:
+-                        TURNWARP_STATS["reduced"] += 1
+-                    return cand
+-            TURNWARP_STATS["dropped"] += 1
+-            return fake
++            TURNWARP_STATS["warped"] += 1
++            TURNWARP_STATS["deg_sum"] += d * cur
++            TURNWARP_STATS["max"] = max(TURNWARP_STATS["max"], d * cur)
++            return turn_warp_fake(fake, d * cur, sign)
+         except Exception as e:
+             log.debug("turn warp skipped: %s", e)
+             return fake
+@@ -3989,6 +4095,7 @@
+ 
+ TURNWARP_STATS = {"warped": 0, "deg_sum": 0.0, "max": 0.0, "reduced": 0, "dropped": 0, "no_lips": 0, "contact": 0}
+ _TURN_D = {}             # id(track) -> the smoothed extra turn in degrees
++_TURN_SC = {}            # v11.2.231: id(track) -> the strength of the re-projection used on its last frame (0..1)
+ _TURN_SIGN = {}          # id(track) -> the side a head is turned to (+1 / -1), kept while its 5 points are not trusted (a track allows no new attributes)
+ 
+ 
+@@ -4253,6 +4360,10 @@
+         # consistent detections, so a one-frame look-alike never binds.
+         self._rel_pend = {}
+         self._call_n = 0
++        # v11.2.231 (SDOS-231): slot -> (call, box, picture patch) of the last detection this slot was given; see _cont_admit
++        self._cont = {}
++        self._look_n = 0                     # every look at the video, also those that found nothing (_call_n does not count these)
++        self.cont_n = 0
+         # v11.2.207: per slot with a Detect picture, how many detector calls in a row it stayed empty while a face nobody
+         # else had was there; past trk_ref_stale_calls the picture no longer blocks finding that person by elimination
+         self._ref_stale = {}
+@@ -4486,6 +4597,57 @@
+         d["rel_rescued"] += 1
+         return True
+ 
++    def _cont_admit(self, i, j, s, f, faces, slots, sim, sim_all, has_id_all):
++        """v11.2.231 (SDOS-231): is detection j the CONTINUATION of the face this slot had a moment ago? A face in side view, bent down or blurred cannot be
++        recognised (measured on real jobs: nearly every refusal reads under 0.25, the floor of _rel_admit), so a person who turned to the side was dropped and
++        came back whenever a frame happened to read better - the original showing through in between. But a face at the same place, of the same size and with
++        the same picture as this person's face one to a few looks ago IS that person. Asked: the last look at them is recent; the box overlaps it strongly; the
++        picture inside the box correlates with the last one (another person after an unnoticed cut does not); the face does not read as another person here;
++        and no other tracked person is a better or equal fit for the place."""
++        try:
++            if not bool(int(_P.get("cont_admit", 1))):
++                return False
++            c, tr = self._cont.get(s), self.tracks[s]
++            if c is None or not tr.established:
++                return False
++            gap = self._look_n - c[0]
++            if gap < 1 or gap > int(_P.get("cont_gap_long", 45)):
++                return False
++            far = gap > int(_P.get("cont_gap", 8))                              # missed for longer: the picture must fit better
++            bb = np.asarray(f.bbox, np.float32).reshape(-1)[:4]
++            own = _iou(c[1], bb)
++            if tr.match_bbox is not None and gap > 1:
++                own = max(own, _iou(tr.match_bbox, bb))
++            if own < float(_P.get("cont_iou", 0.45)):
++                return False
++            wr = float(bb[2] - bb[0]) / max(1.0, float(c[1][2] - c[1][0]))
++            if not (0.62 <= wr <= 1.6):
++                return False
++            others = [i2 for i2 in range(len(slots)) if i2 != i and has_id_all[i2]]
++            if others:
++                for i2 in others:
++                    c2 = self._cont.get(slots[i2])
++                    if c2 is not None and self._look_n - c2[0] <= int(_P.get("cont_gap", 8)) and _iou(c2[1], bb) >= own - 0.10:
++                        return False
++            a, b = c[2], getattr(f, "_patch", None)
++            if a is None or b is None or a.shape != b.shape:
++                return False
++            x, y = a - a.mean(), b - b.mean()
++            ncc = float((x * y).sum()) / (float(np.sqrt((x * x).sum() * (y * y).sum())) + 1e-6)
++            if ncc < float(_P.get("cont_ncc_long", 0.72) if far else _P.get("cont_ncc", 0.55)):
++                return False
++            if others:
++                # (in a kiss the partner fills half of the crop and the face reads as them, up to 0.5: seen on from the very last looks, only a clear reading as the
++                # other person - the 0.6 of a view that can be recognised - outweighs where it is and what it looks like)
++                xo = max(sim_all[i2][j] for i2 in others)
++                sure = gap <= 3 and own >= 0.60 and ncc >= 0.75
++                if xo >= float(_P.get("cont_other_sure", 0.60) if sure else _P.get("cont_other", 0.35)) and xo >= sim + 0.05:
++                    return False
++            return True
++        except Exception as e:
++            log.debug("continuity test skipped: %s", e)
++            return False
++
+     # ------------------------------------------------------------------
+     def _mark_crossings(self):
+         ids = [s for s, t in self.tracks.items() if t.bbox is not None]
+@@ -4693,6 +4855,7 @@
+         """A hard cut happened. Reset every track's geometry, keep identities."""
+         n = 0
+         self._rel_pend.clear()
++        self._cont.clear()                   # v11.2.231: nothing continues across a cut
+         for tr in self.tracks.values():
+             if tr is None:
+                 continue
+@@ -4710,6 +4873,7 @@
+         that missed are advanced by prediction, and the caller can still swap
+         them via TrackState.predicted_face().
+         """
++        self._look_n += 1
+         self._mark_crossings()
+         self._contact_motion()           # v11.2.176
+         self._found_elsewhere = set()    # v11.2.176: slots whose person is seen elsewhere this call (see the end of assign)
+@@ -4814,6 +4978,7 @@
+         # absolute floor (0.32) and has to be told about these, or it quietly
+         # throws away exactly the faces the rescue just admitted.
+         rescued = set()
++        cont_ok = set()      # v11.2.231: (slot index, face index) of faces that continue the slot's own of a moment ago (_cont_admit)
+         contact_ok = set()   # v11.2.176: (slot index, face index) kept in contact by where it touches its partner, or by elimination
+         # Every slot's similarity to every face, computed up front. The main
+         # loop below visits slot 0 first, when slot 1's row has not been filled
+@@ -4866,6 +5031,9 @@
+                     if _reads_other and touching and self._partner_side(i, j, s, faces, slots, sim, sim_all, has_id_all):
+                         contact_ok.add((i, j))               # v11.2.176: the partly hidden face of a kiss (reads as the partner)
+                         self.partner_side_n = getattr(self, "partner_side_n", 0) + 1
++                    elif sim < 0.40 and self._cont_admit(i, j, s, f, faces, slots, sim, sim_all, has_id_all):
++                        contact_ok.add((i, j)); cont_ok.add((i, j))   # v11.2.231: this person's face of a moment ago, seen on, recognisable or not
++                        self.cont_n += 1
+                     elif self._elim_side(i, j, s, faces, slots, sim, sim_all, has_id_all):
+                         contact_ok.add((i, j))               # v11.2.176: two people, the other one clearly the other person
+                         if (sim < 0.40) if long_gap else (sim < 0.38 and not (spatial >= 0.55 and sim >= 0.22)):
+@@ -5258,8 +5426,12 @@
+             if best_j is None:
+                 continue
+             owner = next((i2 for i2 in range(n) if pairing.get(i2) == best_j), None)
++            if (i, pairing.get(i)) in cont_ok and best_j != pairing.get(i) and best_sim < 0.60:
++                continue                         # v11.2.231: it has its own face of a moment ago; a middling likeness elsewhere is a kiss, not a return
+             if owner is None:
+                 pairing[i] = best_j
++            elif owner != i and (owner, best_j) in cont_ok and best_sim < 0.60:
++                continue
+             elif owner != i and best_sim >= sim_tab[owner][best_j] + 0.08:
+                 pairing.pop(owner, None)
+                 pairing[i] = best_j
+@@ -5286,6 +5458,11 @@
+                     # Swap only when the Detect-frame picks say the faces
+                     # are crossed. A one-frame gender flicker must not
+                     # trade them or drop either face to the original.
++                    # v11.2.231 (SDOS-231): two side views read 0.2-0.35 on both people, so "0.08 better the other way round" was noise, and traded the two
++                    # people for a frame in the middle of a kiss (both were then refused). A pair that goes on from the last look is traded only when both
++                    # faces can really be recognised as the other person's.
++                    if (((i, j) in cont_ok or (i2, j2) in cont_ok) and min(_rs(i, j2), _rs(i2, j)) < 0.45):
++                        continue
+                     if swp > cur + 0.08:
+                         pairing[i], pairing[i2] = j2, j
+ 
+@@ -5367,6 +5544,8 @@
+                 # So replace the blind floor with the real question - is this
+                 # clearly THEM relative to the other people, seen consistently -
+                 # which is exactly what _rel_admit asks.
++                # (v11.2.231: two side views in a kiss read 0.2-0.35 on BOTH people: let in above for being in the right place, they were thrown out here, on
++                # every frame; a face that continues this slot's own is in contact_ok now and does not come here)
+                 if not self._rel_admit(i, j, s, f, lock_sim, sim_all,
+                                        has_id_all, slots):
+                     self.diag[s]["post_reject"] = self.diag[s].get("post_reject", 0) + 1
+@@ -5394,6 +5573,7 @@
+                 except Exception:
+                     pass
+             result[s] = f
++            self._cont[s] = (self._look_n, np.asarray(f.bbox, np.float32).reshape(-1)[:4].copy(), getattr(f, "_patch", None))      # v11.2.231
+             # This slot is now TRACKING this face. The confirmation count in
+             # _rel_admit exists to vet a NEW acquisition; a face the slot has
+             # just been bound to, still at the same place, must not have to
