@@ -54,7 +54,8 @@ def rec(y, off, box, det=True, tilt=0.0):
     k = np.float32([[0, 0], [10, 0], [5 + 10 * off, 12], [1, 30], [9, 30]]); c, s_ = np.cos(np.radians(tilt)), np.sin(np.radians(tilt)); return {"turn_yaw": y, "kps": k @ np.float32([[c, s_], [-s_, c]]), "bbox": np.float32([0, 0, 100 * box, 100]), "det": det}
 T = ns["_turned_away"]
 check("profile (reads 84, nose offset 1.8, box 0.56): in view", T(rec(84, 1.8, .56)) is False); check("past profile (85, 4.2, 0.48): turned away", T(rec(85, 4.2, .48)) is True)
-check("one sign missing (84, 4.0, 0.57): in view", T(rec(84, 4.0, .57)) is False); check("a face only carried, not seen: no vote", T(rec(85, 4.2, .48, det=False)) is None)
+check("one sign missing (84, 4.0, 0.57): in view", T(rec(84, 4.0, .57)) is False); check("far past profile the model reads 53 again (offset 3.9, box 0.47): turned away", T(rec(53, 3.9, .47)) is True); check("a narrow face at a true 60 deg (62, 1.2, 0.48): in view", T(rec(62, 1.2, .48)) is False)
+check("a face only carried, not seen: no vote", T(rec(85, 4.2, .48, det=False)) is None)
 def run(seq, stay=lambda g: False):
     ns["_TURN_GATE"].clear(); tl = [(i, r) for i, r in enumerate(seq)]; return np.array([ns["_turn_gate"](0, g, tl, 30.0, stay=stay(g)) for g in range(len(seq))])
 w = run([rec(84.5, 4 if i % 6 == 0 else 1.5, .51 if i % 6 == 0 else .56) for i in range(150)])

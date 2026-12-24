@@ -3505,16 +3505,20 @@ def _turned_away(rec):
     y, k, b = rec.get("turn_yaw"), rec.get("kps"), rec.get("bbox")
     if y is None or k is None or b is None or not rec.get("det"):
         return None
-    if float(y) < float(P.get("turn_away", 82.0)):
-        return False
     off = _E._yaw_offset(k)
-    if off is None or off < float(P.get("turn_away_off", 2.6)):
+    if off is None or off < float(P.get("turn_away_off", 2.6)) or float(y) < 40.0:
         return False
+    read = float(y) >= float(P.get("turn_away", 82.0))
     k = np.asarray(k, np.float32).reshape(-1, 2)
     up = 0.5 * (k[0] + k[1]) - 0.5 * (k[3] + k[4])                       # mouth to eyes: the face's up direction (the eye line means nothing in profile)
     if abs(float(np.degrees(np.arctan2(float(up[0]), -float(up[1]))))) > 28.0:
-        return True                                                     # (a tilted face: its box says nothing about its width)
-    return float(b[2] - b[0]) / max(1.0, float(b[3] - b[1])) <= float(P.get("turn_away_box", 0.53))
+        return read                                                     # (a tilted face: its box says nothing about its width)
+    box = float(b[2] - b[0]) / max(1.0, float(b[3] - b[1]))
+    if read:
+        return box <= float(P.get("turn_away_box", 0.53))
+    # from about 100 deg on the model's reading falls back to 50-60 deg (it takes the back of the cheek for a face turned less): there the two others decide alone,
+    # when both are clear
+    return off >= 3.0 and box <= float(P.get("turn_away_box_sure", 0.51))
 
 
 def _turn_gate(slot, g, timeline, fps, stay=False):
