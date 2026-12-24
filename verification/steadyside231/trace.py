@@ -31,3 +31,10 @@ def _as1(self, faces, refs, dt_frames=1.0):
     return r
 swap_engine.MultiFaceTracker.assign = _as1
 _ax.register(lambda: (_js.dump(_TR, open(WORK + "/trace.json", "w"), default=lambda o: float(o)), np.savez_compressed(WORK + "/trace.npz", **_MK)))
+if os.environ.get("FAST_SWAP"):            # the swap network replaced by the footage's own aligned crop, tinted: tracking, masks and fades are exactly the job's, a run takes a third of the time
+    def _rs_fast(self, img, face, src_face):
+        M = swap_engine.estimate_norm(face.kps, 128)
+        if M is None: return None, None
+        a = cv2.warpAffine(img, M, (128, 128), borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+        return np.clip(a * np.array([1.0, 1.12, 0.94], np.float32), 0, 255).astype(np.uint8), M
+    swap_engine.AlignedCompositor._raw_swap = _rs_fast
