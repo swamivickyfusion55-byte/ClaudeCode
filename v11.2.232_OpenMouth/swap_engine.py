@@ -302,6 +302,7 @@ _P = {
     "own_mouth_low": 0.09,           # ... the lips' outline is taken this much lower (share of the face outline's height: it lags behind a wide open mouth) ...
     "own_mouth_pad": 0.05,           # ... and this much wider
     "own_mouth_sure": 0.10,          # ... "certain it is not face": the map under this ...
+    "own_mouth_edge": 9,             # ... and what is open to the outside of the face is left alone, with this margin (px of 256)
     "own_mouth_out": 0.0045,         # ... so much of it (share of the crop) outside the lips makes it an object
     "obj_erase": 1,                  # 0 = 11.2.213
     "obj_erase_p": 0.05,             # the occlusion net's face probability under this = an object (the open mouth's cavity reads 0.1-1.0, a bar 0.00)
@@ -2216,6 +2217,15 @@ def _mouth_is_face(m, pts_aligned, size):
             out = comp if out is None else (out | comp)
         if out is None:
             return m
+        # what is certainly not face and open to the outside is not the inside of a mouth: on a side view the hollow between the lower lip and the chin, or the other head
+        # behind it, touches the lips too, and filling it put a lump under the lip. It is left alone, with the soft edge the net gives it.
+        far = np.unique(ls[beyond & sure])
+        reach = np.isin(ls, far[far != 0])
+        if bool((reach & out).any()):
+            g = int(_P.get("own_mouth_edge", 9))
+            out = out & ~(cv2.dilate(reach.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * g + 1, 2 * g + 1))) > 0)
+            if int(out.sum()) < 0.0005 * W * W:
+                return m
         MOUTH_STATS["own"] += 1
         a = cv2.GaussianBlur(cv2.dilate(out.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 1.5)
         return np.maximum(m, np.clip(a * 1.6, 0.0, 1.0)).astype(np.float32)
