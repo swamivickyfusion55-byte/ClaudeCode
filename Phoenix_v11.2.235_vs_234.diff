@@ -1,6 +1,6 @@
 diff -ruN -x __pycache__ v11.2.234_FaceEdge/SDOS-235_FaceEdge2.md v11.2.235_FaceEdge2/SDOS-235_FaceEdge2.md
 --- v11.2.234_FaceEdge/SDOS-235_FaceEdge2.md	1970-01-01 00:00:00.000000000 +0000
-+++ v11.2.235_FaceEdge2/SDOS-235_FaceEdge2.md	2026-12-25 05:08:31.911628823 +0000
++++ v11.2.235_FaceEdge2/SDOS-235_FaceEdge2.md	2026-12-25 05:08:49.621181350 +0000
 @@ -0,0 +1,33 @@
 +# SDOS-235 — FaceEdge2: comparison of the whole against 11.2.233, one deterioration found and corrected
 +
@@ -31,7 +31,7 @@ diff -ruN -x __pycache__ v11.2.234_FaceEdge/SDOS-235_FaceEdge2.md v11.2.235_Face
 +
 +## The real Space program, over the network as the app uses it (`verification/integration235/e2e.py`)
 +Upload in pieces with one piece sent twice, detection, submit, the same submit again (no second job), status, busy, a 40-frame job with the real swap network, GPEN and the 3D look, download in two parts:
-+9 checks pass; all 40 frames, sound kept.
++9 checks pass; sound kept; 39 of the 40 frames in the file (the end is cut to where sound and picture both still run, as in earlier versions: a user's job of 11.2.231 has 2437 of 2438).
 +
 +## Not covered
 +The user's own footage; a video of several minutes; the Android app itself (not changed); splitting a video into parts.

@@ -27,7 +27,7 @@ Rows marked 11.2.234 were run on that version; the rule changed since acts only 
 
 ## The real Space program, over the network as the app uses it (`verification/integration235/e2e.py`)
 Upload in pieces with one piece sent twice, detection, submit, the same submit again (no second job), status, busy, a 40-frame job with the real swap network, GPEN and the 3D look, download in two parts:
-9 checks pass; all 40 frames, sound kept.
+9 checks pass; sound kept; 39 of the 40 frames in the file (the end is cut to where sound and picture both still run, as in earlier versions: a user's job of 11.2.231 has 2437 of 2438).
 
 ## Not covered
 The user's own footage; a video of several minutes; the Android app itself (not changed); splitting a video into parts.
