@@ -20,7 +20,13 @@ picture the person was not swapped for the first 46 frames; with both left over 
 clears those pictures, their F / M letters and the slot-to-face links, and says so ("New video - the Detect identities of the old one were
 cleared. Capture each person again in Detect."). **The replacement photos stay in their slots** - only the link to a person of the old video
 goes. Capture each person again in Detect for the new video. Needs nothing from the Space (and a Space of v11.2.237 or newer also sets such
-pictures aside by itself). Everything else as 1.2.75.
+pictures aside by itself).
+
+**This page itself:** it used to keep the version it shipped with in eight places, one of them the check that decides whether to offer the built
+file. A build of any newer version was made and then refused - *"Not offering this file. It is not versionCode 195 (1.2.75)"* - with the APK
+sitting finished in the workspace. The version is now in ONE place (`VER` / `VCODE` at the top of `app.py`) that every message and that check
+read, so this cannot happen again. **Upload all six files, `app.py` among them** - uploading only `source.zip` builds the new APK and then
+refuses to offer it. Everything else as 1.2.75.
 
 ## 1.2.75 (a part is never "Done" without its video; Get video again)
 

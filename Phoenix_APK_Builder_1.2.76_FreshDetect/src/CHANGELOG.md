@@ -2,7 +2,8 @@
 
 Picking a different video now clears the Detect pictures, their F / M letters and the slot-to-face links of the previous one; the replacement
 photos stay. A left-over picture of somebody not in the new video made the Space wait for a face that matched it - with both pictures left over,
-nothing was swapped at all. versionCode 196.
+nothing was swapped at all. versionCode 196. The builder page also keeps its version in one place now: it built a newer APK and then refused to offer it
+("not versionCode 195").
 
 # v1.2.75 - never Done without the video; Get video again
 

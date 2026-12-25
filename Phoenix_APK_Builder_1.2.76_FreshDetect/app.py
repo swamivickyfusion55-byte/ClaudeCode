@@ -11,6 +11,8 @@ import gradio as gr
 
 ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
 VER = "1.2.76"
+VCODE = 196           # 1.2.76: the version strings live HERE and nowhere else. Until now the page kept the number of the build it shipped with in seven more
+                      # places, among them the check that decides whether to offer the file: a newer APK was built and then refused ("not versionCode 195").
 APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
 SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
 INFO = f"{ROOT}/PhnxMobile-{VER}-install-info.txt"
@@ -105,7 +107,7 @@ def build():
 
     started = time.time()
     header = [
-        "=== Phoenix Mobile 1.2.75 build ===",
+        f"=== Phoenix Mobile {VER} build ===",
         _env_report(),
         "",
         "=== Launching build.sh ===",
@@ -162,7 +164,7 @@ def build():
     if apk_out is None:
         yield (
             log,
-            "**Build reported success but PhnxMobile-1.2.75-debug.apk was not produced.** "
+            f"**Build reported success but PhnxMobile-{VER}-debug.apk was not produced.** "
             "An older APK is not offered. A phone with 1.2.49 would call that a downgrade and say the package is invalid.",
             None,
             None,
@@ -185,10 +187,10 @@ def build():
             info = fh.read().strip()
     except OSError:
         pass
-    if info and ("1.2.75" not in info or "versionCode 195" not in info):
+    if info and (VER not in info or f"versionCode {VCODE}" not in info):
         yield (
             log,
-            "**Not offering this file.** It is not versionCode 195 (1.2.75). "
+            f"**Not offering this file.** It is not versionCode {VCODE} ({VER}). "
             "Installing an older build over the copy on the phone is what the phone calls an invalid package.\n\n```\n"
             + info + "\n```",
             None,
@@ -297,12 +299,13 @@ def refresh_spaces(token, author, name_filter):
     yield "\n".join(lines)
 
 
-with gr.Blocks(title="Phoenix Mobile 1.2.75 Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title=f"Phoenix Mobile {VER} Builder", css=CSS, theme=gr.themes.Soft()) as demo:
     gr.HTML(
-        "<div id='phx-head'><h1>Phoenix Mobile 1.2.75</h1>"
-        "<p>versionCode 195. A job lost when its Space restarts: its card shows the Space's memory and disk when last seen (Space v11.2.223), and a single video is sent again by itself, once. Background blur for the depth look: None (sharp), Light (default), Normal (Space v11.2.221). The video, faces, Detect pictures and F / M tags stay when the app is minimised or closed; a job cut off before it reached its Space is sent again by itself when the app opens. 3D strength (Subtle / Normal / Strong, Space v11.2.220). 3D effect without glasses on Ultra: Depth look and Depth look + motion (no bars, needs Space v11.2.218), Depth motion, Pop-out frame, or pop-out + motion. Saved videos are named Ph_&lt;job&gt;.mp4 (was Phoenix_). Each detected face and each replacement slot shows F / M / ? - tap to correct (needs Space v11.2.216 for the reading; ? can be tagged by hand on any Space). Redo part keeps the faces and their F / M tags. After Redo part the split is merged (History keeps every part of a video not merged yet; a moved part is found again, a deleted one is marked Missing). New look: a calm light theme, dark text on light, one blue accent. Redo part works again (cuts the part again if needed); a job a Space lost shows Lost. Skin tone step (brighten or darken a chosen person, Preview with Before / After; needs Space v11.2.205). "
-        "Tap draws a free shape on the dark patch, at most 4 square inches. "
-        "<a href='/phoenix-apk'>Download PhnxMobile-1.2.75-debug.apk</a>.</p></div>"
+        f"<div id='phx-head'><h1>Phoenix Mobile {VER}</h1>"
+        f"<p>versionCode {VCODE}. Picking a different video clears the Detect identities of the old one (the pictures captured with Send to slot, their F / M letters "
+        "and the slot-to-face links); the replacement photos stay in their slots. A picture left over from another video made the Space wait for a face that matched "
+        "it - with both left over, nothing was swapped at all. Capture each person again in Detect for every new video. "
+        f"<a href='/phoenix-apk'>Download PhnxMobile-{VER}-debug.apk</a>.</p></div>"
     )
 
     with gr.Row():
@@ -380,7 +383,7 @@ def _make_server():
     def phoenix_apk(request: Request):
         path = _official_apk()
         if path is None:
-            raise HTTPException(status_code=404, detail="No complete PhnxMobile-1.2.75-debug.apk yet. Press Build APK first.")
+            raise HTTPException(status_code=404, detail=f"No complete PhnxMobile-{VER}-debug.apk yet. Press Build APK first.")
         size = os.path.getsize(path)
         name = os.path.basename(path)
         common = {
