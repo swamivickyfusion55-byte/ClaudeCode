@@ -29,7 +29,10 @@ gal, aside, _ = G.build(W, {0: refA, 1: refB}, {0: None, 1: None})
 check("a stranger who appears once next to the other person: not in the gallery", float((gal[0] @ like(C, 0.8)).max()) < 0.4)
 W = [[face(B, 0.8, 300)] for _ in range(14)] + [[face(B, 0.8, 300), face(C, 0.8, 100)] for _ in range(2)]
 gal, aside, _ = G.build(W, {0: refA, 1: refB}, {0: None, 1: None})
-check("the person never in the video, a stranger twice: nothing collected, the picture stays", 0 not in gal and aside == [], {k: len(v) for k, v in gal.items()})
+# v11.2.238: a person who is NOT in the video, and one other face nobody's picture explains, cannot be told apart from a person who IS there with a
+# stale picture (the user's case). The picture is set aside, so that other face may be given this person's replacement where the job's own evidence
+# allows it. Keeping it instead left a real person unswapped for a whole video, which is the worse of the two.
+check("a person not in the video, one unexplained face: the picture is set aside (the trade-off of 11.2.238)", 0 not in gal and aside == [0], (aside, {k: len(v) for k, v in gal.items()}))
 T = [[face(B, 0.8, 300), face(C, 0.8, 100), face(D, 0.8, 500)] for _ in range(16)]
 gal, aside, _ = G.build(T, {0: refA, 1: refB}, {0: None, 1: None})
 check("three faces on screen: nothing is learnt about who is who", 0 not in gal and aside == [])
@@ -57,4 +60,12 @@ gal, aside, _ = G.build([[face(A, 0.8, 100, det=0.2), face(B, 0.8, 300, det=0.2)
 check("only faint detections: the pictures are kept", aside == [], aside)
 gal, aside, _ = G.build([[face(A, 0.8, 100)] for _ in range(16)], {0: S}, {0: None})
 check("one person, a stale picture: untouched (there is nobody to confuse them with)", aside == [])
+# --- v11.2.238: a person rarely on screen, never with the other one, so no gallery can be built
+V3 = [[face(B, 0.8, 300)] for _ in range(13)] + [[face(A, 0.8, 100)] for _ in range(3)]
+gal, aside, best = G.build(V3, {0: S, 1: refB}, {0: None, 1: None})
+check("rarely on screen, never with the other person, stale picture: set aside even with no gallery", aside == [0] and 0 not in gal, (aside, round(best[0], 2)))
+gal, aside, _ = G.build(V3, {0: refA, 1: refB}, {0: None, 1: None})
+check("the same with a good picture: kept", aside == [], aside)
+gal, aside, _ = G.build([[] for _ in range(14)] + [[face(B, 0.8, 300)] for _ in range(2)], {0: S, 1: refB}, {0: None, 1: None})
+check("hardly a face in the sample: the picture is kept", aside == [], aside)
 print("%d failed" % fails); sys.exit(fails > 0)

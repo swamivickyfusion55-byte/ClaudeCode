@@ -1,0 +1,113 @@
+diff -ruN Phoenix_APK_Builder_1.2.76_FreshDetect/src/CHANGELOG.md Phoenix_APK_Builder_1.2.77_OneCopy/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.76_FreshDetect/src/CHANGELOG.md	2026-12-25 13:22:21.634832630 +0000
++++ Phoenix_APK_Builder_1.2.77_OneCopy/src/CHANGELOG.md	2026-12-25 15:46:21.238553219 +0000
+@@ -1,3 +1,9 @@
++# v1.2.77 - one copy of each part in your folder
++
++Every "do I have this already?" check asked the phone's media gallery alone, so a file written into a folder chosen with the folder picker was never
++found: the part was fetched and written again, and Android's folder API adds "(1)", "(2)" instead of refusing the name. The chosen folder is now
++looked in first, and an existing file of that name is written over. versionCode 197.
++
+ # v1.2.76 - a new video clears the old Detect identities
+ 
+ Picking a different video now clears the Detect pictures, their F / M letters and the slot-to-face links of the previous one; the replacement
+diff -ruN Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.77_OneCopy/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/build.gradle.kts	2026-12-25 12:52:05.802829734 +0000
++++ Phoenix_APK_Builder_1.2.77_OneCopy/src/app/build.gradle.kts	2026-12-25 15:46:21.226726633 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 196
+-        versionName = "1.2.76"
++        versionCode = 197
++        versionName = "1.2.77"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.77_OneCopy/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-25 13:00:00.217730306 +0000
++++ Phoenix_APK_Builder_1.2.77_OneCopy/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-25 15:45:00.919357068 +0000
+@@ -3279,7 +3279,38 @@
+         prefs.edit().putStringSet(SAVED_JOBS_KEY, next).commit()
+     }
+ 
++    /**
++     * 1.2.77: the video called [name] in the folder YOU chose (the SAF tree), or null.
++     *
++     * Everything that asks "do I have this part already?" used to ask MediaStore alone. A file written into a chosen folder is often not in
++     * MediaStore at all (a folder on the SD card, a Documents provider, a cloud folder), so the answer was always "no": the card stayed
++     * "Done without a file", the app fetched the part again and wrote it again, and DocumentsContract.createDocument does not refuse a name
++     * that is taken - it adds "(1)", "(2)". That is how one finished part ended up in the folder three times.
++     */
++    private fun existingInTree(name: String): Uri? {
++        val app = getApplication<Application>()
++        val tree = outputTreeUri ?: return null
++        if (app.contentResolver.persistedUriPermissions.none { it.uri == tree && it.isWritePermission }) return null
++        return runCatching {
++            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
++            var found: Uri? = null
++            app.contentResolver.query(
++                children,
++                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE),
++                null, null, null
++            )?.use { c ->
++                while (found == null && c.moveToNext()) {
++                    // a file of no length is a save that was cut off: it does not count as "already there"
++                    if (c.getString(1) == name && c.getLong(2) > 0L) found = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
++                }
++            }
++            found
++        }.getOrNull()
++    }
++
+     private fun existingVideoUri(name: String): Uri? {
++        val inTree = existingInTree(name)                                        // 1.2.77: the folder you chose comes first
++        if (inTree != null) return inTree
+         val resolver = getApplication<Application>().contentResolver
+         val q = resolver.query(
+             MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+@@ -3358,6 +3389,15 @@
+             it.uri == tree && it.isWritePermission
+         }
+         if (!hasPermission) return null
++        // 1.2.77: a file of this name already in the folder is written over, not joined by a second copy called "... (1)"
++        val old = existingInTree(name)
++        if (old != null) {
++            val ok = runCatching {
++                val out = app.contentResolver.openOutputStream(old, "wt")
++                if (out == null) false else { out.use { o -> source.inputStream().use { input -> input.copyTo(o) } }; true }
++            }.getOrDefault(false)
++            if (ok) return old
++        }
+         val parentDoc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+         val newDocUri = DocumentsContract.createDocument(app.contentResolver, parentDoc, mime, name) ?: return null
+         // createDocument() above already created a real, persisted file - if
+--- Phoenix_APK_Builder_1.2.76_FreshDetect/app.py	2026-12-25 13:21:17.810785081 +0000
++++ Phoenix_APK_Builder_1.2.77_OneCopy/app.py	2026-12-25 15:46:21.237653796 +0000
+@@ -10,8 +10,8 @@
+ import gradio as gr
+ 
+ ROOT = os.environ.get("PHOENIX_ROOT", "/workspace")
+-VER = "1.2.76"
+-VCODE = 196           # 1.2.76: the version strings live HERE and nowhere else. Until now the page kept the number of the build it shipped with in seven more
++VER = "1.2.77"
++VCODE = 197           # 1.2.76: the version strings live HERE and nowhere else. Until now the page kept the number of the build it shipped with in seven more
+                       # places, among them the check that decides whether to offer the file: a newer APK was built and then refused ("not versionCode 195").
+ APK = f"{ROOT}/PhnxMobile-{VER}-debug.apk"
+ SHA = f"{ROOT}/PhnxMobile-{VER}-debug.sha256"
+@@ -302,10 +302,10 @@
+ with gr.Blocks(title=f"Phoenix Mobile {VER} Builder", css=CSS, theme=gr.themes.Soft()) as demo:
+     gr.HTML(
+         f"<div id='phx-head'><h1>Phoenix Mobile {VER}</h1>"
+-        f"<p>versionCode {VCODE}. Picking a different video clears the Detect identities of the old one (the pictures captured with Send to slot, their F / M letters "
+-        "and the slot-to-face links); the replacement photos stay in their slots. A picture left over from another video made the Space wait for a face that matched "
+-        "it - with both left over, nothing was swapped at all. Capture each person again in Detect for every new video. "
+-        f"<a href='/phoenix-apk'>Download PhnxMobile-{VER}-debug.apk</a>.</p></div>"
++        f"<p>versionCode {VCODE}. A finished part is saved ONCE in the folder you chose: every \"do I have this already?\" check used to ask the gallery "
++        "only, so a file written into a chosen folder was never found and the part was fetched and written again - the same part ended up in the folder "
++        "three times. Also: picking a different video clears the Detect identities of the old one; the replacement photos stay. "
++f"<a href='/phoenix-apk'>Download PhnxMobile-{VER}-debug.apk</a>.</p></div>"
+     )
+ 
+     with gr.Row():
