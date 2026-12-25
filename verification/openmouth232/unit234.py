@@ -22,6 +22,7 @@ d = [float(np.abs(R[i] - R[i - 1]).max()) for i in range(1, 40)]; check("the map
 check("... and beside the head nothing is ever painted", max(float(x[60, :14].max()) for x in R) < .01 and max(float(x[60, 116:].max()) for x in R) < .01)
 now[0] = np.zeros((W, W), np.float32); r = f(E.TrackState(1)); check("a map that fails from the start: the landmark outline, with the forehead", r[60, 45:85].min() > .99 and r[60, :14].max() < .01 and r[14, 64] > .9)
 now[0] = face(); r = f(M=np.float32([[1, 0, 40], [0, 1, 0]]), frame_wh=(1280, 720)); check("the crop runs off the picture: not judged there", r[60, :38].min() > .99)
+now[0] = face(110); riv = [pts + np.float32([34, 0])]; r = E._face_limit(img, pts, 128, rivals_aligned=riv); check("another face over most of it: inside its own outline nothing is taken away here (the two-face rules decide), beside it all", r[90, 38:88].min() > .95 and r[60, :14].max() < .01 and r[60, 116:].max() < .01, round(float(r[90, 38:88].min()), 2))
 now[0] = None; check("no occlusion net: as before", f() is None); now[0] = face(); E._P["face_limit"] = 0; check("switched off: as 11.2.233", f() is None); E._P["face_limit"] = 1
 check("no errors swallowed", not E.LIMIT_STATS.get("err"))
 print("%d failed" % fails); sys.exit(fails > 0)
