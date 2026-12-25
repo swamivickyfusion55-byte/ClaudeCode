@@ -1,0 +1,141 @@
+"""v11.2.236 (SDOS-236): before the job starts, what each person looks like in THIS video.
+
+A person is recognised by comparing each face with their Detect picture. One picture is one angle, one light, one moment: in a kiss or a side view the same face reads so
+low against it that the person was not swapped at all - and a stale picture (the app keeps them per slot, across videos) kept a person locked out for the first minute of a
+video. So the job looks at some frames spread over the whole video first and collects, for each person, views of them that are PROVEN by the other person being recognised
+on another face in the same frame. These views (the gallery) are compared as well as the Detect picture. A Detect picture that matches nobody in the video is set aside and
+the person is found like one without a picture, instead of only after 45 sightings in a row.
+
+It only helps when at least one person's picture is found in the video; with two or more people. It never gives a person a face that another person's gallery matches."""
+import logging
+
+import numpy as np
+
+ANCHOR = 0.40        # a face this like a Detect picture (and 0.10 above every other one) is that person, for certain
+OTHER = 0.30         # ...and a face this unlike the recognised person in the same frame is somebody else
+SAME = 0.30          # two views of one person read at least this alike (chains through in-between angles)
+MIN_VIEWS = 3        # a gallery needs this many views agreeing, and they must be most of the candidates
+MAJORITY = 0.60
+ABSENT = 0.25        # a Detect picture whose best face anywhere reads under this matches nobody in this video
+MAX_VIEWS = 10
+GAL_MIN = 0.40       # in the job a gallery view counts only from this likeness up (strangers read under 0.35)
+
+
+def _unit(v):
+    v = np.asarray(v, np.float32).reshape(-1)
+    n = float(np.linalg.norm(v))
+    return v / n if n > 1e-6 else v
+
+
+def _components(E, th):
+    n = len(E)
+    parent = list(range(n))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    S = E @ E.T
+    for i in range(n):
+        for j in range(i + 1, n):
+            if S[i, j] >= th:
+                parent[root(i)] = root(j)
+    groups = {}
+    for i in range(n):
+        groups.setdefault(root(i), []).append(i)
+    return sorted(groups.values(), key=len, reverse=True)
+
+
+def _spread(E, idx, k):
+    """Up to k of the views, each as unlike those already taken as possible."""
+    if len(idx) <= k:
+        return list(idx)
+    mean = _unit(E[idx].mean(0))
+    take = [max(idx, key=lambda i: float(E[i] @ mean))]
+    while len(take) < k:
+        take.append(min((i for i in idx if i not in take), key=lambda i: max(float(E[i] @ E[t]) for t in take)))
+    return take
+
+
+def build(frames, refs, genders):
+    """frames: [[face, ...], ...] per sampled frame, face = dict(emb, det, box (x1 y1 x2 y2), p_male or None).
+    refs: {slot: embedding or None}. genders: {slot: 0 woman / 1 man / None}.
+    Returns (gallery {slot: (k, 512) array}, set aside [slot, ...], {slot: best likeness of the Detect picture anywhere})."""
+    slots = sorted(refs)
+    faces, fr = [], []
+    for n, fs in enumerate(frames):
+        for f in fs:
+            if f.get("emb") is None or float(f.get("det", 0.0)) < 0.5:
+                continue
+            faces.append(dict(f, emb=_unit(f["emb"])))
+            fr.append(n)
+    best = {s: -1.0 for s in slots}
+    if not faces or len(slots) < 2:
+        return {}, [], best
+    E = np.stack([f["emb"] for f in faces])
+    R = {s: (E @ _unit(refs[s]) if refs[s] is not None else np.full(len(faces), -1.0)) for s in slots}
+    for s in slots:
+        best[s] = float(R[s].max())
+    anchors = {s: [i for i in range(len(faces)) if R[s][i] >= ANCHOR and all(R[s][i] - R[t][i] >= 0.10 for t in slots if t != s)] for s in slots}
+
+    def width(i):
+        b = faces[i]["box"]
+        return float(b[2] - b[0])
+
+    def apart(i):
+        a = np.asarray(faces[i]["box"], np.float32)
+        for j in range(len(faces)):
+            if j != i and fr[j] == fr[i]:
+                b = np.asarray(faces[j]["box"], np.float32)
+                w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+                if w > 0 and h > 0 and w * h > 0.15 * min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])):
+                    return False
+        return True
+
+    gallery = {}
+    for s in slots:
+        others = [t for t in slots if t != s]
+        known = {t: (np.stack([E[i] for i in anchors[t]]) if anchors[t] else None) for t in others}
+        if len(others) > 1:                                  # (three or more people: who the unrecognised face is stays open)
+            continue
+        t = others[0]
+        if known[t] is None:
+            continue
+        cand = []
+        for i in range(len(faces)):
+            mate = [j for j in anchors[t] if fr[j] == fr[i] and j != i]
+            if not mate or i in anchors[t] or fr.count(fr[i]) != 2 or not apart(i):      # (a third face on screen: nothing is proven)
+                continue
+            if float((known[t] @ E[i]).max()) >= OTHER or R[t][i] >= OTHER or width(i) < 0.4 * width(mate[0]):
+                continue
+            g, p = genders.get(s), faces[i].get("p_male")
+            if g in (0, 1) and p is not None and (p if g == 1 else 1.0 - p) <= 0.10:
+                continue
+            cand.append(i)
+        views = []
+        if len(cand) >= MIN_VIEWS:
+            group = [cand[k] for k in _components(E[cand], SAME)[0]]
+            # (and seen with them often: someone who passes by twice is not a person of the video)
+            seen_t = len({fr[j] for j in anchors[t]})
+            if len(group) >= MIN_VIEWS and len(group) >= MAJORITY * len(cand) and len({fr[i] for i in group}) >= 0.25 * seen_t:
+                # a picture that is found well often enough must be linked to the group (else the group may be a third person standing about)
+                if len(anchors[s]) < 5 or float((E[group] @ E[anchors[s]].T).max()) >= ABSENT:
+                    views = group
+        views = list(views) + [i for i in anchors[s] if i not in views]
+        if views:
+            gallery[s] = np.stack([E[i] for i in _spread(E, views, MAX_VIEWS)])
+    aside = [s for s in slots if refs[s] is not None and best[s] < ABSENT and s in gallery]
+    return gallery, aside, best
+
+
+def log_result(gallery, aside, best, refs, n_frames):
+    name = lambda s: s + 1 if isinstance(s, int) else s
+    for s in sorted(refs):
+        v = gallery.get(s)
+        logging.info("IDENTITY-GALLERY: person %s: %s · %s (from %d frames spread over the video, SDOS-236)", name(s),
+                     "%d views of them collected" % len(v) if v is not None else "no extra views (not proven by the other person)",
+                     "Detect picture matches them at best %.2f" % best[s] if refs[s] is not None else "no Detect picture", n_frames)
+    for s in aside:
+        logging.warning("person %s: the Detect picture matches nobody in this video (best %.2f) - set aside; they are found like a person without a picture. "
+                        "Capture them again from THIS video in Detect for a firmer match.", name(s), best[s])

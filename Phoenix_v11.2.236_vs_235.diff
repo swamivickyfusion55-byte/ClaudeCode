@@ -1,0 +1,370 @@
+diff -ruN -x __pycache__ v11.2.235_FaceEdge2/SDOS-236_Gallery.md v11.2.236_Gallery/SDOS-236_Gallery.md
+--- v11.2.235_FaceEdge2/SDOS-236_Gallery.md	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.236_Gallery/SDOS-236_Gallery.md	2026-12-25 11:48:09.587926213 +0000
+@@ -0,0 +1,43 @@
++# SDOS-236 — Gallery: missed swaps from a Detect picture, and a cleaner side-view kiss
++
++**Pack:** v11.2.236, built on v11.2.235. New `identity_gallery.py`; `swap_engine.py`, `core_pipeline.py`, version strings. No app change (latest app 1.2.75).
++
++## Reported
++Missed swaps and a kiss-contact anomaly (two job logs of 11.2.235, same length, 1653 frames).
++
++## Cause of the missed swaps
++In the second job person 1 was not swapped on frames 0-1439 and swapped on every frame after. In the first job, with no Detect picture for them, they were swapped from the start. A person with
++a Detect picture is bound only if a face reads 0.18 or more like it, or after 45 sightings in a row with proof. A picture that fits nobody (the app keeps pictures per slot across videos) or
++one taken from a very different angle is therefore **worse than none**. Reproduced: a stale picture left the person unswapped for the first 45 frames here; in a kiss with a stale picture,
++person A was never swapped (150 of 150 frames) and person B's original showed on 102.
++
++## Change 1: the identity gallery
++Before the job, 16-48 frames spread over the whole video are looked at. For each person, views are collected that the other person proves (recognised on another face in the same frame, only
++two faces on screen, faces not lying over each other, not the wrong gender, several agreeing and seen often). They are compared as well as the Detect picture (from 0.40 up). A picture that
++matches nobody anywhere (best under 0.25) is set aside: the person is then found like one without a picture, and the log says so. With one person, three or more faces on screen, or no picture
++that matches anyone, nothing changes. Switch: `gallery` in `_P`.
++
++## Change 2: side-view kiss
++The face behind was painted as a slab with straight edges; 45 % of its visible skin stayed original (20 % to the straight dividing line, 13 % outside its own badly placed outline, 11 % the
++face map). More room round that face's outline (`side_behind_pad` 0.11) and a softer line (`contact_side_soft` 0.10). Replacing the line by the front face's outline was tried and was worse.
++
++## Results (11.2.235 -> 11.2.236; whole jobs, real tracking and masks, stand-in for the swap network)
++| | 235 | 236 |
++|---|---|---|
++| stale picture: frames not swapped, moving side view | 46 | 0 |
++| stale picture in a kiss: person A / B showing the original | 150 / 102 of 150 | 0 / 0 |
++| side-view kiss, hidden person: painted share | 0.76 | 0.80 |
++| ... frames losing more than 30 % | 38 | 0 |
++| ... largest one-frame change | 0.17 | 0.09 |
++| the same in the dark: frames losing more than 30 % | 29 | 16 |
++| moving side view / open mouth / head turning away | unchanged | |
++| a third person standing in the shot | 46 frames missed | 46 (nothing learnt, as designed) |
++
++`unit236.py` (14), `unit234.py`, `unit232.py`, `unit231.py`, `unit233.py`: all pass. `e2e.py` through the running Space (real swap network): 9 checks pass.
++Time: the look over the video took 8-13 s here.
++
++## Not fixed
++- A face lost by the detector for over 10 frames in a kiss jumps back about 30 px on one frame (from 11.2.232). Following it longer was tried and was worse.
++- With three or more faces on screen, or two stale pictures, nothing is learnt.
++- The app keeps Detect pictures when a new video is picked; an app change would stop stale pictures at the source.
++- The user's footage was not looked at; the unswapped stretches of the first job (e.g. frames 936-1319) are not diagnosed.
+diff -ruN -x __pycache__ v11.2.235_FaceEdge2/config.py v11.2.236_Gallery/config.py
+--- v11.2.235_FaceEdge2/config.py	2026-12-25 04:57:22.850297393 +0000
++++ v11.2.236_Gallery/config.py	2026-12-25 11:21:40.411722465 +0000
+@@ -275,8 +275,8 @@
+ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
+ FPS = [15, 24, 30, 40, 50, 60]
+ 
+-VERSION = "v11.2.235"
+-BUILD = "FaceEdge2 · a face mostly hidden behind another keeps its replacement on the sliver that is left, as before 11.2.234 · FaceEdge · front and three-quarter faces are painted only where the face is really visible: hair, an arm or another person's head in front of a face no longer carries a smeared strip of the pasted face that moved with every frame (the paint was a soft oval wider than the head) · FastSwap · the swap network runs in a quicker form (Winograd convolutions, the same trained weights, the same picture): each start of the Space it is checked against the original and used only if it gives the same result quicker; needs 2.4 GB more memory (PHOENIX_FAST_SWAP=0 switches it off) · OpenMouth · an open mouth with nothing in it stays the replacement's: its dark inside, teeth and tongue are no longer taken for an object in front of the face (the own mouth showed through beside the new lower lip); food, a hand or a cup at the mouth is still cut out as before · two faces touching in side view: a face followed by its pixels is let go on the very frame the detector finds it somewhere else, or after a third of a second unseen (it could be painted off the face) · a full profile is read as a side view on every frame (the kiss rule went off for single frames and the original flashed), and that rule stays while the two heads part · SteadySide · a face in moving side view keeps its replacement: a person who cannot be recognised from the side stays who they were a moment ago, and the own face is given back only when the head really turns past profile, once out and once back (no more fading in and out at 72-86 deg) · two people kissing in side view: each placed by their own visible pixels, divided along the faces where the one in front ends, never traded on a poor likeness · videos OpenCV cannot read (AV1) are converted first · the side-profile lip correction of 11.2.230 is off (it could make the mouth vanish) · ModelRetry · a Space that was just restarted tries the face-swap model download three times, 20 s apart, before refusing the first job (\"Model load failed\") · StraightPan · the camera orbit moves the whole background by the same amount, like a camera moving sideways: straight vertical edges stay straight (no leaning from a floor gradient, no waves from the people detector's faint answers over the background), a wider soft band round the people, a steadier AI depth · CameraOrbit · a 3D motion choice: sway (as before) or camera orbit - the people stay where they are and only the background slides behind them, sideways, like a camera moving round a subject · GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
++VERSION = "v11.2.236"
++BUILD = "Gallery · each job first looks over the whole video for what each person looks like (views proven by the other person being recognised): a face in a side view or a kiss is recognised against them, and a Detect picture that matches nobody in the video (stale or from another video) is set aside instead of keeping that person unswapped for minutes · in a side-view kiss the hidden face has more room round its outline and a softer dividing edge · FaceEdge2 · a face mostly hidden behind another keeps its replacement on the sliver that is left, as before 11.2.234 · FaceEdge · front and three-quarter faces are painted only where the face is really visible: hair, an arm or another person's head in front of a face no longer carries a smeared strip of the pasted face that moved with every frame (the paint was a soft oval wider than the head) · FastSwap · the swap network runs in a quicker form (Winograd convolutions, the same trained weights, the same picture): each start of the Space it is checked against the original and used only if it gives the same result quicker; needs 2.4 GB more memory (PHOENIX_FAST_SWAP=0 switches it off) · OpenMouth · an open mouth with nothing in it stays the replacement's: its dark inside, teeth and tongue are no longer taken for an object in front of the face (the own mouth showed through beside the new lower lip); food, a hand or a cup at the mouth is still cut out as before · two faces touching in side view: a face followed by its pixels is let go on the very frame the detector finds it somewhere else, or after a third of a second unseen (it could be painted off the face) · a full profile is read as a side view on every frame (the kiss rule went off for single frames and the original flashed), and that rule stays while the two heads part · SteadySide · a face in moving side view keeps its replacement: a person who cannot be recognised from the side stays who they were a moment ago, and the own face is given back only when the head really turns past profile, once out and once back (no more fading in and out at 72-86 deg) · two people kissing in side view: each placed by their own visible pixels, divided along the faces where the one in front ends, never traded on a poor likeness · videos OpenCV cannot read (AV1) are converted first · the side-profile lip correction of 11.2.230 is off (it could make the mouth vanish) · ModelRetry · a Space that was just restarted tries the face-swap model download three times, 20 s apart, before refusing the first job (\"Model load failed\") · StraightPan · the camera orbit moves the whole background by the same amount, like a camera moving sideways: straight vertical edges stay straight (no leaning from a floor gradient, no waves from the people detector's faint answers over the background), a wider soft band round the people, a steadier AI depth · CameraOrbit · a 3D motion choice: sway (as before) or camera orbit - the people stay where they are and only the background slides behind them, sideways, like a camera moving round a subject · GhostFree · no ghost-like shadows or pale outlines around the people in Extra strong or with the AI scene depth: they use the single warp of Strong again (the background around a person stretches with them, nothing is invented behind them), Strong without the AI switch is unchanged · Depth3DExtra · the 3D strength has an Extra setting (twice the sway, a slow vertigo push, a wider soft band around the people) and an AI scene depth (Depth Anything V2 Small) so nearer things in the background move more than the wall · SpaceHealth · every job-status reply carries the Space memory and disk (the app shows the last reading on a job lost to a restart); each job log ends with its peak memory and lowest free disk; a disk guard frees old uploads and results when free disk runs low · RigidDepth · the 3D motion moves each person as one solid piece: the face keeps its shape (no more narrower-then-wider as the view sways); the background around them takes up the motion · BlurChoice · the depth look background blur is a choice: none (sharp; the darkening and shadow stay), light (default), normal · Depth3DPlus · more depth: the people rounded (they turn a little as the view sways), a slow push in and out, and a 3D strength (subtle / normal / strong) · DepthSteady · the 3D effect fades in and out as people come and go (no flash), an empty scene is left as it is, a cross-fade no longer makes the look jump · DepthLook · 3D without bars (Ultra): depth look - the background a little softer and darker with a faint shadow of the people, who stand forward of it - alone or with the depth motion · Depth3D · a 3D look without glasses, Ultra only (settings.effect_3d: pop-out frame - the people step in front of two white bars; depth motion - a gentle sway with the people moving against the background; or both), in depth3d.py · GenderTag · face detection sends each face's woman / man reading to the app (the F / M letter under each detected face, tap to correct) · Upright · a face lying on its side (turned 40 deg or more in the picture) is found and read on a picture turned upright: steady 5 points and outline (no flicker), its turn read right (no longer taken for a head turned away, so the swap stays on) · kissing faces keep their replacement: the 3D model reads a face touching another 8-15 deg more turned than it is, and the turned-away rule of 11.2.213 now stands aside for faces in contact (no more switching between the original and the replacement through a kiss) · CleanBite · an object at the mouth (an ice cream bar half in the open mouth) is taken out of the picture the swap network is given and put back over its result: the lips are drawn behind it, no second lip outline hugging it, the lower lip not lost · TrueTurn · a head turned so far away that only a sliver of the face shows (beyond ~80 deg) is no longer painted with a face drawn at a less turned angle: the replacement gives way smoothly to the person's own face, read by the 3D-landmark model of the face pack · TruePerson · each person's gender as confirmed in the app's Detect step is used again: a face that reads as the other gender on a clean front view (or looks like one that did) never gets that person's replacement, a person bound to such a face is let go and found again; the Space keeps the gender model's own certainty · Steady · the face outline and the line where one face lies over another no longer shake with the detector (landmarks smoothed in the face's own frame, a face going behind another filtered) · TrueTouch · two faces touching: a face partly behind another is placed by its own visible part (no shrinking, sliding or revert), side-view kisses painted each on its own side; eating: the replacement's lips stay on and the food is cut tightly, all of it · SureID · a person not found yet is given a face only when the other person is identified in the same frame (or on a steady front view of the right gender): one face alone on screen never gets the other person's replacement; RefFallback (made sure) · SteadyID · two faces in contact: the face going behind is put behind as soon as it shrinks steadily (no frame of the other person's face); skin tone models load (GL libraries); OcclusionFlow · a hand, cup or phone over any part of the face is cut on the frame it arrives, the cut moves with it and has clean edges; SkinTone · brighten or darken the chosen people's skin, whole body (app 1.2.51 step 04, Preview); ContactKeys · Optimized only: every frame swapped in contact or a side pose over ~40 deg, two faces apart every 2nd frame; Ultra unchanged; the 11.2.92 swap with the 176-179 contact and fast-step fixes; saved uploads encrypted (Space secret PHOENIX_STORE_KEY), deleted after 24 hours"
+ VERSION_FULL = f"{VERSION} ({BUILD})"
+ 
+ @dataclass
+diff -ruN -x __pycache__ v11.2.235_FaceEdge2/core_pipeline.py v11.2.236_Gallery/core_pipeline.py
+--- v11.2.235_FaceEdge2/core_pipeline.py	2026-12-25 04:57:22.625565599 +0000
++++ v11.2.236_Gallery/core_pipeline.py	2026-12-25 11:21:09.132749275 +0000
+@@ -7008,6 +7008,44 @@
+         chunk_n = max(120, min(600, int(400_000_000 / max(ow * oh * 3, 1))))
+         interp = cv2.INTER_AREA if ow < W else cv2.INTER_LINEAR
+ 
++        # v11.2.236 (SDOS-236): look at frames spread over the whole video first and learn what each person looks like in it (identity_gallery.py)
++        _tracker.gallery = {}
++        if len(smap) >= 2 and int(_E._P.get("gallery", 1) or 0):
++            try:
++                import identity_gallery as _IG
++                u(9, "Looking over the whole video for each person…")
++                _t_g = time.time()
++                _n_g = int(min(48, max(16, (end_frame - start_frame) // 30)))
++                _cap_g = cv2.VideoCapture(vp)
++                _keep_c = dict(_DET_COUNTERS)
++                _frames_g = []
++                for _k in range(_n_g):
++                    _cap_g.set(cv2.CAP_PROP_POS_FRAMES, start_frame + int((_k + 0.5) * (end_frame - start_frame + 1) / _n_g))
++                    _ok_g, _im = _cap_g.read()
++                    if not _ok_g or _im is None:
++                        continue
++                    _im = cv2.resize(_upright(_im), (ow, oh), interpolation=interp)
++                    _rec = []
++                    for _f in (_fa_get(_im) or []):
++                        _yo = _E._yaw_offset(getattr(_f, "kps", None))
++                        _rec.append(dict(emb=getattr(_f, "normed_embedding", None), det=float(getattr(_f, "det_score", 0.0) or 0.0),
++                                         box=np.asarray(_f.bbox, np.float32).reshape(-1)[:4],
++                                         p_male=(_E._gender_p_male(_f) if (_yo is not None and _yo < 0.34) else None)))
++                    _frames_g.append(_rec)
++                _cap_g.release()
++                _DET_COUNTERS.clear(); _DET_COUNTERS.update(_keep_c)
++                _refs_g = {s_: (refs[s_] if (refs and s_ < len(refs)) else None) for s_ in sorted(smap.keys())}
++                _gal, _aside, _best = _IG.build(_frames_g, _refs_g, {s_: _person_gender.get(s_) for s_ in _refs_g})
++                _IG.log_result(_gal, _aside, _best, _refs_g, len(_frames_g))
++                _tracker.gallery = _gal
++                if _aside:
++                    refs = [None if i_ in _aside else r_ for i_, r_ in enumerate(refs)]
++                    if 0 in _aside:
++                        _locked_emb[0], _startup_confirm[0] = None, 0
++                logging.info("IDENTITY-GALLERY: %.1fs", time.time() - _t_g)
++            except Exception as _ge:
++                logging.warning("identity gallery skipped: %s: %s", type(_ge).__name__, _ge)
++
+         # Stream processed frames directly into the final encoder. The old path
+         # encoded MP4V with OpenCV, wrote it to disk, then FFmpeg decoded and
+         # re-encoded the same frames as H.264. Eliminating that intermediate
+diff -ruN -x __pycache__ v11.2.235_FaceEdge2/identity_gallery.py v11.2.236_Gallery/identity_gallery.py
+--- v11.2.235_FaceEdge2/identity_gallery.py	1970-01-01 00:00:00.000000000 +0000
++++ v11.2.236_Gallery/identity_gallery.py	2026-12-25 11:21:29.195879364 +0000
+@@ -0,0 +1,141 @@
++"""v11.2.236 (SDOS-236): before the job starts, what each person looks like in THIS video.
++
++A person is recognised by comparing each face with their Detect picture. One picture is one angle, one light, one moment: in a kiss or a side view the same face reads so
++low against it that the person was not swapped at all - and a stale picture (the app keeps them per slot, across videos) kept a person locked out for the first minute of a
++video. So the job looks at some frames spread over the whole video first and collects, for each person, views of them that are PROVEN by the other person being recognised
++on another face in the same frame. These views (the gallery) are compared as well as the Detect picture. A Detect picture that matches nobody in the video is set aside and
++the person is found like one without a picture, instead of only after 45 sightings in a row.
++
++It only helps when at least one person's picture is found in the video; with two or more people. It never gives a person a face that another person's gallery matches."""
++import logging
++
++import numpy as np
++
++ANCHOR = 0.40        # a face this like a Detect picture (and 0.10 above every other one) is that person, for certain
++OTHER = 0.30         # ...and a face this unlike the recognised person in the same frame is somebody else
++SAME = 0.30          # two views of one person read at least this alike (chains through in-between angles)
++MIN_VIEWS = 3        # a gallery needs this many views agreeing, and they must be most of the candidates
++MAJORITY = 0.60
++ABSENT = 0.25        # a Detect picture whose best face anywhere reads under this matches nobody in this video
++MAX_VIEWS = 10
++GAL_MIN = 0.40       # in the job a gallery view counts only from this likeness up (strangers read under 0.35)
++
++
++def _unit(v):
++    v = np.asarray(v, np.float32).reshape(-1)
++    n = float(np.linalg.norm(v))
++    return v / n if n > 1e-6 else v
++
++
++def _components(E, th):
++    n = len(E)
++    parent = list(range(n))
++
++    def root(i):
++        while parent[i] != i:
++            parent[i] = parent[parent[i]]
++            i = parent[i]
++        return i
++    S = E @ E.T
++    for i in range(n):
++        for j in range(i + 1, n):
++            if S[i, j] >= th:
++                parent[root(i)] = root(j)
++    groups = {}
++    for i in range(n):
++        groups.setdefault(root(i), []).append(i)
++    return sorted(groups.values(), key=len, reverse=True)
++
++
++def _spread(E, idx, k):
++    """Up to k of the views, each as unlike those already taken as possible."""
++    if len(idx) <= k:
++        return list(idx)
++    mean = _unit(E[idx].mean(0))
++    take = [max(idx, key=lambda i: float(E[i] @ mean))]
++    while len(take) < k:
++        take.append(min((i for i in idx if i not in take), key=lambda i: max(float(E[i] @ E[t]) for t in take)))
++    return take
++
++
++def build(frames, refs, genders):
++    """frames: [[face, ...], ...] per sampled frame, face = dict(emb, det, box (x1 y1 x2 y2), p_male or None).
++    refs: {slot: embedding or None}. genders: {slot: 0 woman / 1 man / None}.
++    Returns (gallery {slot: (k, 512) array}, set aside [slot, ...], {slot: best likeness of the Detect picture anywhere})."""
++    slots = sorted(refs)
++    faces, fr = [], []
++    for n, fs in enumerate(frames):
++        for f in fs:
++            if f.get("emb") is None or float(f.get("det", 0.0)) < 0.5:
++                continue
++            faces.append(dict(f, emb=_unit(f["emb"])))
++            fr.append(n)
++    best = {s: -1.0 for s in slots}
++    if not faces or len(slots) < 2:
++        return {}, [], best
++    E = np.stack([f["emb"] for f in faces])
++    R = {s: (E @ _unit(refs[s]) if refs[s] is not None else np.full(len(faces), -1.0)) for s in slots}
++    for s in slots:
++        best[s] = float(R[s].max())
++    anchors = {s: [i for i in range(len(faces)) if R[s][i] >= ANCHOR and all(R[s][i] - R[t][i] >= 0.10 for t in slots if t != s)] for s in slots}
++
++    def width(i):
++        b = faces[i]["box"]
++        return float(b[2] - b[0])
++
++    def apart(i):
++        a = np.asarray(faces[i]["box"], np.float32)
++        for j in range(len(faces)):
++            if j != i and fr[j] == fr[i]:
++                b = np.asarray(faces[j]["box"], np.float32)
++                w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
++                if w > 0 and h > 0 and w * h > 0.15 * min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])):
++                    return False
++        return True
++
++    gallery = {}
++    for s in slots:
++        others = [t for t in slots if t != s]
++        known = {t: (np.stack([E[i] for i in anchors[t]]) if anchors[t] else None) for t in others}
++        if len(others) > 1:                                  # (three or more people: who the unrecognised face is stays open)
++            continue
++        t = others[0]
++        if known[t] is None:
++            continue
++        cand = []
++        for i in range(len(faces)):
++            mate = [j for j in anchors[t] if fr[j] == fr[i] and j != i]
++            if not mate or i in anchors[t] or fr.count(fr[i]) != 2 or not apart(i):      # (a third face on screen: nothing is proven)
++                continue
++            if float((known[t] @ E[i]).max()) >= OTHER or R[t][i] >= OTHER or width(i) < 0.4 * width(mate[0]):
++                continue
++            g, p = genders.get(s), faces[i].get("p_male")
++            if g in (0, 1) and p is not None and (p if g == 1 else 1.0 - p) <= 0.10:
++                continue
++            cand.append(i)
++        views = []
++        if len(cand) >= MIN_VIEWS:
++            group = [cand[k] for k in _components(E[cand], SAME)[0]]
++            # (and seen with them often: someone who passes by twice is not a person of the video)
++            seen_t = len({fr[j] for j in anchors[t]})
++            if len(group) >= MIN_VIEWS and len(group) >= MAJORITY * len(cand) and len({fr[i] for i in group}) >= 0.25 * seen_t:
++                # a picture that is found well often enough must be linked to the group (else the group may be a third person standing about)
++                if len(anchors[s]) < 5 or float((E[group] @ E[anchors[s]].T).max()) >= ABSENT:
++                    views = group
++        views = list(views) + [i for i in anchors[s] if i not in views]
++        if views:
++            gallery[s] = np.stack([E[i] for i in _spread(E, views, MAX_VIEWS)])
++    aside = [s for s in slots if refs[s] is not None and best[s] < ABSENT and s in gallery]
++    return gallery, aside, best
++
++
++def log_result(gallery, aside, best, refs, n_frames):
++    name = lambda s: s + 1 if isinstance(s, int) else s
++    for s in sorted(refs):
++        v = gallery.get(s)
++        logging.info("IDENTITY-GALLERY: person %s: %s · %s (from %d frames spread over the video, SDOS-236)", name(s),
++                     "%d views of them collected" % len(v) if v is not None else "no extra views (not proven by the other person)",
++                     "Detect picture matches them at best %.2f" % best[s] if refs[s] is not None else "no Detect picture", n_frames)
++    for s in aside:
++        logging.warning("person %s: the Detect picture matches nobody in this video (best %.2f) - set aside; they are found like a person without a picture. "
++                        "Capture them again from THIS video in Detect for a firmer match.", name(s), best[s])
+diff -ruN -x __pycache__ v11.2.235_FaceEdge2/swap_engine.py v11.2.236_Gallery/swap_engine.py
+--- v11.2.235_FaceEdge2/swap_engine.py	2026-12-25 04:57:22.849911308 +0000
++++ v11.2.236_Gallery/swap_engine.py	2026-12-25 11:21:40.413454314 +0000
+@@ -62,7 +62,7 @@
+     "ENGINE_VERSION",
+ ]
+ 
+-ENGINE_VERSION = "aequus-1.2.235-faceedge2"
++ENGINE_VERSION = "aequus-1.2.236-gallery"
+ 
+ log = logging.getLogger("swamitech.engine")
+ 
+@@ -210,12 +210,15 @@
+     # view reaches over the partner. 0 = 11.2.209 exactly.
+     "side_edge_line": 1,            # v11.2.231 (SDOS-231): ... along the faces, at the edge of the one in front (0 = 11.2.210's line across the centres)
+     "side_front_room": 0.08,        # ... the face in front keeps this much room before its outline (nose, lips), share of the crop
++    "side_behind_pad": 0.11,        # v11.2.236 (SDOS-236): room round the hidden face's own outline (0.04 = 11.2.235)
++    "gallery": 1,                    # v11.2.236 (SDOS-236): views of each person collected from the whole video are compared too (identity_gallery; 0 = 11.2.235)
++    "gallery_min": 0.40,             # ...from this likeness up
+     "side_back_reach": 0.10,        # ... the face behind goes this far past the front one's edge where that one's outline leaves room
+     "side_back_gap": 0.02,          # ... the front face's outline widened by this
+     "side_fill": 0.55,              # the partner's side is this dark (times this face's colour) in the picture the face map is made from
+     "contact_side": 1,              # each face is painted on its own side of the line between the two faces only...
+     "contact_side_yaw": 0.45,       # ...when both are turned at least this much (the nose's offset in eye distances, as profile_lo)
+-    "contact_side_soft": 0.03,      # softness of that line (fraction of the crop)
++    "contact_side_soft": 0.10,      # softness of that line (fraction of the crop); v11.2.236: 0.03 before (a hard straight seam on the face behind)
+     "contact_side_face": 0.35,      # the model's face map is used when it covers this share of the face's own side...
+     "contact_side_hold": 15,        # ...else the last one that did, for up to this many frames, then the landmark outline
+     # v11.2.206 (SDOS-206) occlusion smoothness. Each 0 restores v11.2.205 exactly.
+@@ -2515,7 +2518,7 @@
+     return np.clip(aligned_bgr.astype(np.float32) * w + col * (1.0 - w), 0, 255).astype(np.uint8)
+ 
+ 
+-def profile_mask(aligned_bgr, pts_aligned, size, side=None, track=None):
++def profile_mask(aligned_bgr, pts_aligned, size, side=None, track=None, behind=False):
+     """Paint weight for an extreme side view: the visible face's own outline, None when it cannot be built.
+ 
+     Face map of the occlusion net (it segments the face on profiles, not just frontal faces) times the landmark
+@@ -2531,7 +2534,8 @@
+         if pts_aligned is not None:
+             hm = np.zeros((size, size), np.uint8)
+             cv2.fillConvexPoly(hm, cv2.convexHull(np.round(np.asarray(pts_aligned, np.float32)).astype(np.int32)), 255)
+-            d = int(max(1, round(size * 0.04)))
++            # v11.2.236: the face behind in a kiss has its own outline placed badly (part of it is hidden): more room round it, or a band of visible skin stayed the original
++            d = int(max(1, round(size * float(_P.get("side_behind_pad", 0.11) if behind else 0.04))))
+             hm = cv2.dilate(hm, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * d + 1, 2 * d + 1)))
+             hull = hm.astype(np.float32) / 255.0
+         m = occ_net_raw(aligned_bgr if side is None or not bool(int(_P.get("side_edge_line", 1))) else _hide_partner(aligned_bgr, side))
+@@ -3527,7 +3531,7 @@
+         # v11.2.210 (SDOS-210): two faces touching, both in side view. Each is painted on its own side of the line between
+         # them; the partner's landmark outline (drawn over this face on a side view) no longer cuts this one, and the
+         # occlusion model (which takes either face for "the face" there) no longer cuts at all.
+-        _side, _side_riv = None, set()
++        _side, _side_riv, _behind = None, set(), False
+         _partners = getattr(face, "_partners", None)
+         if _partners and float(_P.get("contact_side", 0) or 0) > 0:
+             _sy = float(_P.get("contact_side_yaw", 0.45))
+@@ -3547,13 +3551,14 @@
+                                            bias=(-1.0 if _pp.get("front") else 1.0) * float(_P.get("contact_side_bias", 0.0)))
+                         if _w is None:
+                             continue
++                        _behind = _behind or bool(_pp.get("front"))        # v11.2.236 (SDOS-236)
+                         _side = _w if _side is None else np.minimum(_side, _w)
+                         if _pp.get("lmk") is not None:
+                             _side_riv.add(id(_pp.get("lmk")))
+                     except Exception:
+                         continue
+         if pw > 0.0 and aligned_target is not None:
+-            pm = profile_mask(aligned_target, pts, size, side=_side, track=track)
++            pm = profile_mask(aligned_target, pts, size, side=_side, track=track, behind=_behind)
+             if pm is not None:
+                 mask = mask * (1.0 - pw) + pm * pw
+                 try:
+@@ -5003,6 +5008,14 @@
+         except Exception:
+             pass
+ 
++    def _gal(self, slot, emb):
++        """v11.2.236 (SDOS-236): how like the views of this person collected from the whole video (identity_gallery) a face reads; -1 under GAL_MIN or with none."""
++        g = (getattr(self, "gallery", None) or {}).get(slot)
++        if g is None or emb is None:
++            return -1.0
++        v = float(np.max(g @ np.asarray(emb, np.float32).reshape(-1)))
++        return v if v >= float(_P.get("gallery_min", 0.40)) else -1.0
++
+     def _identity(self, face, track, ref):
+         emb = getattr(face, "normed_embedding", None)
+         if emb is None:
+@@ -5026,6 +5039,9 @@
+             except Exception:
+                 r = float(np.dot(emb, np.asarray(ref, np.float32)))
+             best = r if best is None else max(best, r)
++        gv = self._gal(getattr(track, "slot", None), emb) if track is not None else -1.0
++        if gv > -1.0:
++            best = gv if best is None else max(best, gv)
+         return -1.0 if best is None else best
+ 
+     def _belongs_to_other(self, slot, face):
+@@ -5143,7 +5159,7 @@
+                 lock = self.tracks[s].emb
+             if ref is None or lock is None:
+                 continue
+-            own = _cos_emb(lock, ref)
++            own = max(_cos_emb(lock, ref), self._gal(s, lock))
+             other = -1.0
+             for s2 in slots:
+                 if s2 == s:
+@@ -5171,7 +5187,7 @@
+             if _r is None:
+                 continue
+             for j, f in enumerate(faces):
+-                ref_sim[i][j] = _ref_cos(getattr(f, "normed_embedding", None), _r)
++                ref_sim[i][j] = max(_ref_cos(getattr(f, "normed_embedding", None), _r), self._gal(s_, getattr(f, "normed_embedding", None)))
+ 
+         self._call_n += 1
+         # (slot index, face index) pairs the relative-admission rule let through
