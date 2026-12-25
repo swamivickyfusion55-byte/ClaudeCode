@@ -1,0 +1,83 @@
+diff -ruN Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/CHANGELOG.md Phoenix_APK_Builder_1.2.76_FreshDetect/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/CHANGELOG.md	2026-12-12 02:15:10.768776873 +0000
++++ Phoenix_APK_Builder_1.2.76_FreshDetect/src/CHANGELOG.md	2026-12-25 12:52:05.820172086 +0000
+@@ -1,3 +1,9 @@
++# v1.2.76 - a new video clears the old Detect identities
++
++Picking a different video now clears the Detect pictures, their F / M letters and the slot-to-face links of the previous one; the replacement
++photos stay. A left-over picture of somebody not in the new video made the Space wait for a face that matched it - with both pictures left over,
++nothing was swapped at all. versionCode 196.
++
+ # v1.2.75 - never Done without the video; Get video again
+ 
+ - **Asked:** "There are few outcomes where download button is not visible, are they failed ones. Also, the merge is not happening. Is it because of these videos?"
+diff -ruN Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/build.gradle.kts	2026-12-12 02:12:59.853119337 +0000
++++ Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/build.gradle.kts	2026-12-25 12:52:05.802829734 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 195
+-        versionName = "1.2.75"
++        versionCode = 196
++        versionName = "1.2.76"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ruN Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.75_GetVideoAgain/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-12 02:12:59.852408809 +0000
++++ Phoenix_APK_Builder_1.2.76_FreshDetect/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-25 13:00:00.217730306 +0000
+@@ -1278,7 +1278,7 @@
+ 
+     fun selectVideo(uri: Uri?) {
+         clearDisplayedDetectionFiles()
+-        if (uri != selectedVideo) { clearPatches(); clearSkinPreview() }
++        if (uri != selectedVideo) { clearPatches(); clearSkinPreview(); clearDetectIdentities() }
+         selectedVideo = uri; resultUri = null; detectedFrameUri = null; detectedFaces = List(4) { null }
+         progress = 0f; eta = "ETA —"; status = if (uri == null) "No video selected" else "Video selected"
+         // A new video invalidates any previously-uploaded copy sitting on a
+@@ -1292,6 +1292,34 @@
+         selectedImage = uri; imageResultUri = null; detectedFaces = List(4) { null }; status = if (uri == null) "No image selected" else "Target image selected"
+     }
+ 
++    /** 1.2.76: the Detect picture file of this slot (1-4), where the app itself owns it. */
++    private fun deleteRefFile(slot: Int) {
++        targetRefs[slot - 1]?.takeIf { it.scheme == "file" }?.path?.let { runCatching { File(it).delete() } }
++    }
++
++    /**
++     * 1.2.76: forget who is who - the Detect pictures ("Identity for slot #N locked from this frame"), their F / M letters and which
++     * detected face each slot came from. The replacement photos themselves are KEPT: only the link to a person of the old video goes.
++     *
++     * These pictures tell the Space which person in the video is to get which replacement face. They used to survive a new video being
++     * picked, so a picture of somebody who is not in the new video at all was still sent with the job. The Space then waited for a face
++     * that matched it: measured on a two-person clip, with one such picture the person was not swapped for the first 46 frames, and with
++     * both pictures left over nothing at all was swapped, on every frame. (A Space of v11.2.237 or newer sets such pictures aside by
++     * itself; this keeps them from being sent at all, and is what the older Spaces need.)
++     */
++    private fun clearDetectIdentities() {
++        var had = false
++        for (slot in 1..4) {
++            if (targetRefs[slot - 1] != null || slotFromDetect[slot - 1] >= 0) had = true
++            deleteRefFile(slot)
++            targetRefs[slot - 1] = null
++        }
++        slotSex = listOf(null, null, null, null)
++        slotFromDetect = listOf(-1, -1, -1, -1)
++        detectedSex = listOf(null, null, null, null)
++        if (had) status = "New video - the Detect identities of the old one were cleared. Capture each person again in Detect."
++    }
++
+     fun clearFace(slot: Int) { setFace(slot, null); status = "Replacement face $slot cleared" }
+ 
+     // ---- saved faces (1.2.23) ----------------------------------------------------------------------
+@@ -1947,7 +1975,7 @@
+             dest
+         }.getOrNull()
+         if (refCopy != null) {
+-            targetRefs[slot - 1]?.takeIf { it.scheme == "file" }?.path?.let { runCatching { File(it).delete() } }
++            deleteRefFile(slot)
+             targetRefs[slot - 1] = Uri.fromFile(refCopy)
+         }
+         val already = when (slot) { 1 -> face1; 2 -> face2; 3 -> face3; else -> face4 }
