@@ -376,3 +376,7 @@ if KW.get("drop"):
     print("DROP: %d detections removed on %d frames (%s)" % (sum(DROP_STATS.values()), len(DROP_STATS), KW["drop"]))
 for l in open(WORK + "/job.log"):
     if "Done in" in l or "detector input" in l or "native_threads" in l or "SEARCH-BACKOFF" in l: print(l.strip()[:600])
+if os.environ.get("BENCH_STATS"):
+    import swap_engine as _SE
+    for _n in os.environ["BENCH_STATS"].split(","):
+        if hasattr(_SE, _n): print("STATS %s %s" % (_n, getattr(_SE, _n)))
