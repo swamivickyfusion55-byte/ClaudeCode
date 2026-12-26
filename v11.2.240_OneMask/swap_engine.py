@@ -234,7 +234,13 @@ _P = {
     "kps_roll_ema": 0.25,           # v11.2.240 (SDOS-240): how fast the eye line's angle follows (0 = 11.2.239, no damping of roll)
     "mouth_keep": 1,                # v11.2.240 (SDOS-240): the inside of the mouth is never cut, no per-frame decision (0 = 11.2.239's judgement)
     "mouth_keep_erode": 0.012,      # ...the inner lip contour pulled in by this much of the crop, so the lip line itself still obeys the model
-    "mask_least": 1,                # the cut maps are combined by the least of them, not by their product
+    "mask_least": 0,                # the cut maps are combined by the least of them, not by their product. OFF by default:
+                                    # the idea follows FaceFusion and is sound, but it could not be VALIDATED here - the
+                                    # occlusion model never cuts on the clips available (occ_cut=0/70 on the arm clip,
+                                    # 0/300 on the kiss), against 1078 of 1935 face-frames on a real job, so the several
+                                    # masks whose product this replaces are never active together. Measured effect on
+                                    # the rendered output was below the measurement's own noise (deltas 0.011-0.020
+                                    # against a 0.03 spread on an unchanged input). Set to 1 to try it.
     "mask_firm_sigma": 5.0,         # ...each one blurred by this (at 256 px) and soft-thresholded first, as FaceFusion does
     "side_shape_ema": 0.6,          # the painted shape of a covered side view is eased from the frame before by up to this much
     "side_shape_fast_cut": 0,       # 1 = ease the face's RETURN only (measured: 20% more of the face left unpainted behind a passing arm)
@@ -2529,7 +2535,7 @@ def _least(base, *cuts):
     edges each wavering a twentieth give a paint edge that wavers far more. Taking the least instead means the map that
     is most sure decides and the others stop adding their noise, which is what FaceFusion does (numpy.minimum.reduce)."""
     out = np.asarray(base, np.float32)
-    if not bool(int(_P.get("mask_least", 1))):
+    if not bool(int(_P.get("mask_least", 0))):
         for c in cuts:
             if c is not None:
                 out = out * np.asarray(c, np.float32)
