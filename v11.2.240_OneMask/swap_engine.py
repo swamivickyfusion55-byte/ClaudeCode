@@ -231,6 +231,9 @@ _P = {
     "side_free_trust": 0.30,        # ...trusted while it still finds face over this share of the face's own middle
     "side_free_age_max": 8,         # ...for at most this many frames
     # v11.2.240 (SDOS-240) one mask: the strictest cut decides instead of all of them multiplied together. 0 = 11.2.239 exactly.
+    "kps_roll_ema": 0.25,           # v11.2.240 (SDOS-240): how fast the eye line's angle follows (0 = 11.2.239, no damping of roll)
+    "mouth_keep": 1,                # v11.2.240 (SDOS-240): the inside of the mouth is never cut, no per-frame decision (0 = 11.2.239's judgement)
+    "mouth_keep_erode": 0.012,      # ...the inner lip contour pulled in by this much of the crop, so the lip line itself still obeys the model
     "mask_least": 1,                # the cut maps are combined by the least of them, not by their product
     "mask_firm_sigma": 5.0,         # ...each one blurred by this (at 256 px) and soft-thresholded first, as FaceFusion does
     "side_shape_ema": 0.6,          # the painted shape of a covered side view is eased from the frame before by up to this much
@@ -1181,7 +1184,7 @@ class TrackState:
                  "fake", "fake_corr", "fake_size", "fake_frame",
                  "_frame_wh", "_paste_frozen", "_reacquired",
                  "confirm_hits", "_confirm_ease", "ab_bbox", "ab_kps",
-                 "skin_ref", "skin_hits", "kps_scale", "skin_miss",
+                 "skin_ref", "skin_hits", "kps_scale", "kps_roll", "skin_miss",
                  "pose_ok", "occ_keep", "grain_ema", "mblur_ema",
                  "occ_ref", "occ_nref", "occn_keep", "prof_w", "eat_w",
                  "lim_map", "lim_age", "lim_src", "lim_fade", "lim_shape",   # v11.2.234: the visible face's shape, how old it is, where it comes from (_face_limit)
@@ -1263,6 +1266,7 @@ class TrackState:
         # Position and size do not deserve the same filter; sharing one is
         # what makes a pasted face pulse. See the rescale site below.
         self.kps_scale = None
+        self.kps_roll = None            # v11.2.240: the eye line's angle, slowly averaged
         self.emb = None
         # Frozen gallery identity. Set on the first confident bind and never
         # replaced by a different person (that was the male↔female re-entry
@@ -1814,6 +1818,37 @@ class TrackState:
                         self.kps_scale = float(self.kps_scale * (1.0 - _KPS_SCALE_EMA)
                                                + _sc * _KPS_SCALE_EMA)
                     sm = _c + (sm - _c) * (self.kps_scale / _sc)
+                # --- and damp the ROTATION, for the same reason ------------
+                # v11.2.240 (SDOS-240): measured through the swap network, a
+                # wobble in the crop comes out about as big as it went in for
+                # a sideways shift (gain 0.98-1.06) but LARGER for the other
+                # two: 1.38 for a 0.2% change of size and 1.18 for a quarter
+                # of a degree of roll. Size has been damped since 11.2.176;
+                # roll was not damped at all, so the crop the network is given
+                # turned a little one way and the other from frame to frame
+                # and its answer changed by more than the turn did. The eye
+                # line's angle is eased toward a slow average of itself, about
+                # the constellation's own centre: nothing else moves, so a head
+                # that really tilts still follows, only not frame by frame.
+                _rw = float(_P.get("kps_roll_ema", 0.25) or 0.0)
+                if _rw > 0.0 and sm.shape[0] >= 2:
+                    _r = float(np.arctan2(sm[1, 1] - sm[0, 1], sm[1, 0] - sm[0, 0]))
+                    if self.kps_roll is None:
+                        self.kps_roll = _r
+                    else:
+                        _d = _r - float(self.kps_roll)
+                        while _d > math.pi:
+                            _d -= 2.0 * math.pi
+                        while _d < -math.pi:
+                            _d += 2.0 * math.pi
+                        self.kps_roll = float(self.kps_roll) + _d * _rw
+                        _t = float(self.kps_roll) - _r
+                        if abs(_t) > 1e-5:
+                            _cc = sm.mean(axis=0)
+                            _co, _si = math.cos(_t), math.sin(_t)
+                            _v = sm - _cc
+                            sm = _cc + np.stack([_v[:, 0] * _co - _v[:, 1] * _si,
+                                                 _v[:, 0] * _si + _v[:, 1] * _co], axis=1).astype(np.float32)
                 self.kps = sm.astype(np.float32)
             else:
                 self.kps = kp
@@ -1959,6 +1994,7 @@ class TrackState:
         self.vel_bbox = np.zeros(4, np.float32)
         self.vel_kps = None
         self.kps_scale = None
+        self.kps_roll = None            # v11.2.240
         # Appearance state measured on the old shot's light.
         self.mask_ema = None
         self.hull_ema = None
@@ -2223,6 +2259,28 @@ def _mouth_is_face(m, pts_aligned, size):
         beyond = cv2.dilate(hull, np.ones((5, 5), np.uint8)) == 0                       # outside the face altogether
         hull = cv2.erode(hull, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (e, e))) > 0
         MOUTH_STATS["looks"] += 1
+        # v11.2.240 (SDOS-240): the inside of the mouth is never cut, with no decision taken about it.
+        #
+        # 11.2.232 decided, on every frame, whether a doubtful piece between the lips was the person's own open mouth or
+        # an object in front of it, and put the mouth back when it judged mouth. The judgement is right most of the time
+        # and wrong sometimes, and a judgement that changes between neighbouring frames IS the flicker: on a real job it
+        # was taken 7211 times and went the mouth's way 556 of them. The occlusion model has no business inside the lips
+        # at all - the swap network draws that mouth, and the footage's own mouth is a different mouth at a different
+        # height. So the map is simply set to face inside the inner lip contour (points 64-71, verified on a real face:
+        # all 8 of them lie inside the outer contour's hull), eroded a little so the lip line itself still obeys the
+        # model. VisoMaster ships this as "Mouth/Lips Protection"; it removes a per-frame decision instead of adding one.
+        #
+        # An object really at the mouth is not drawn over: it is taken out of the network's INPUT and put back over the
+        # result by the separate rule of 11.2.214, which this does not touch.
+        if bool(int(_P.get("mouth_keep", 1))):
+            _ip = np.zeros((W, W), np.uint8)
+            cv2.fillConvexPoly(_ip, cv2.convexHull(np.round(pts[_LIPS_IN]).astype(np.int32)), 1)
+            _er = int(max(1, round(float(_P.get("mouth_keep_erode", 0.012)) * W)))
+            _ip = cv2.erode(_ip, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * _er + 1, 2 * _er + 1))) > 0
+            if bool(_ip.any()):
+                m = np.asarray(m, np.float32).copy()
+                m[_ip] = np.maximum(m[_ip], 1.0)
+                MOUTH_STATS["kept"] = MOUTH_STATS.get("kept", 0) + 1
         mb = cv2.GaussianBlur(m, (0, 0), 2.0)
         doubt = (mb < 0.80) & (hull | zone)
         if int((doubt & zone).sum()) < 0.0008 * W * W:
@@ -2771,6 +2829,7 @@ def _face_limit(aligned_bgr, pts_aligned, size, track=None, rivals_aligned=None,
 
 EAT_STATS = {"frames": 0, "w_sum": 0.0}
 _LIPS = list(range(52, 72))      # insightface 2d106det: outer and inner lip contour
+_LIPS_IN = list(range(64, 72))   # ...the INNER contour alone (measured on a real face: all 8 lie inside 52-63's hull)
 
 
 def _eating_mouth(mask, keep, pts_aligned, size, track=None):
