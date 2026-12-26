@@ -376,6 +376,14 @@ if KW.get("drop"):
     print("DROP: %d detections removed on %d frames (%s)" % (sum(DROP_STATS.values()), len(DROP_STATS), KW["drop"]))
 for l in open(WORK + "/job.log"):
     if "Done in" in l or "detector input" in l or "native_threads" in l or "SEARCH-BACKOFF" in l: print(l.strip()[:600])
+if os.environ.get("BENCH_GPEN"):
+    import core_pipeline as _CP
+    _sq = (getattr(_CP, "_GPEN", {}) or {}).get("seq") or []
+    if _sq:
+        import numpy as _np
+        _a = _np.array(_sq, float); _d = _np.abs(_np.diff(_a[_a >= 0])) if (_a >= 0).sum() > 1 else _np.array([0.0])
+        print("GPEN-BLEND n=%d skipped=%d distinct=%d mean=%.3f min=%.3f max=%.3f | jump per frame mean=%.3f max=%.3f | first 40: %s"
+              % (len(_a), int((_a < 0).sum()), len(set(_sq)), _a[_a >= 0].mean(), _a[_a >= 0].min(), _a.max(), _d.mean(), _d.max(), _sq[:40]))
 if os.environ.get("BENCH_STATS"):
     import swap_engine as _SE
     for _n in os.environ["BENCH_STATS"].split(","):
