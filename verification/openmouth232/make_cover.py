@@ -1,4 +1,4 @@
-"""make_cover.py OUT.mp4 [frames=70] [yaw=10] [light=1] [kind=arm|hair|head|none] [col=B,G,R] [seed=0]: the rendered head, turning a little, with something in FRONT of it that comes in,
+"""make_cover.py OUT.mp4 [frames=70] [yaw=10] [light=1] [kind=arm|hair|head|bar|none] [col=B,G,R] [seed=0]: the rendered head, turning a little, with something in FRONT of it that comes in,
 stays and slides slowly, and leaves: an arm (skin coloured, shaded), a curtain of hair (dark strands), the back of another head. Truth OUT_gt.npz (half size): a = the visible
 face, o = the thing in front, kps."""
 import sys, os, math, subprocess, numpy as np, cv2
@@ -21,6 +21,19 @@ def frame(i):
         d = np.where(al < 0, np.hypot(al, ac), np.abs(ac)); m = d < ha; sh = 0.55 + 0.5 * np.sqrt(np.clip(1 - (d / ha) ** 2, 0, 1)); col = COL * sh[..., None] + np.roll(tex, (int(p0[1]), int(p0[0])), (0, 1))[..., None]
     elif KIND == "hair":                                                                                                 # a curtain over one side of the face, its edge uneven
         x0 = m_[0] + 0.30 * fh + (1 - s) * 2.6 * fh + sl + 10 * np.sin(YY / 37.0 + i / 9.0) + 5 * np.sin(YY / 11.0); m = (XX > x0) & (XX < x0 + 2.4 * fh) & (YY > e_[1] - 2.2 * fh) & (YY < m_[1] + 1.8 * fh); col = np.float32([28, 34, 48]) + np.clip(np.roll(strand, int(x0.mean()), 1), -18, 60)[..., None] * np.float32([.6, .8, 1.0])
+    elif KIND == "bar":
+        # v11.2.240: an ice-cream bar held at the mouth. Bright, hard-edged, with a stick and a highlight - what the
+        # occlusion model confidently calls "not face". Calibrated against a real job: this cuts about 10% of the face,
+        # against 9.9% measured on the user's own footage, where the skin-coloured smooth bar above cuts 43% and a dark
+        # object 8%. The point of the clip is to reproduce a real occluder's strength, not merely to put something there.
+        bx = m_[0] + (1 - s) * 2.8 * fh + sl
+        by = m_[1] + 0.10 * fh
+        bw, bh = float(KW.get("barw", 0.53)) * fh, float(KW.get("barh", 0.39)) * fh
+        m = (np.abs(XX - bx) < bw / 2) & (np.abs(YY - by) < bh / 2)
+        m |= (np.abs(XX - bx) < 0.08 * fh) & (YY > by) & (YY < by + 1.5 * fh)
+        col = (np.float32([236, 240, 248])
+               + 42.0 * np.clip(1 - np.abs(XX - bx + 0.22 * bw) / (0.26 * bw), 0, 1)[..., None]
+               + np.roll(tex, (i * 2, i), (0, 1))[..., None] * 0.12)
     else:                                                                                                                # the back of somebody's head
         c1 = np.float32([m_[0] + 1.15 * fh + (1 - s) * 3.2 * fh + sl, m_[1] - 0.2 * fh]); d = np.hypot((XX - c1[0]) / (1.15 * fh), (YY - c1[1]) / (1.6 * fh)); m = d < 1; col = (np.float32([30, 38, 55]) + np.clip(np.roll(strand, int(c1[0]), 1), -18, 50)[..., None]) * (0.6 + 0.5 * np.sqrt(np.clip(1 - d * d, 0, 1)))[..., None]
     a = cv2.GaussianBlur(m.astype(np.float32), (3, 3), .8)[..., None]; r = r * (1 - a) + np.clip(col, 0, 255) * a; im = np.clip(r * LT + np.random.default_rng(i).normal(0, 2.5 if LT == 1 else 4, r.shape), 0, 255).astype(np.uint8); hf = lambda z: cv2.resize(z.astype(np.uint8) * 255, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
