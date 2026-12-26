@@ -21,6 +21,15 @@ def _pb1(img, fake, mask, M, alpha=1.0, orig=None, track=None):
         H, W = img.shape[:2]; IM = cv2.invertAffineTransform(np.asarray(M, np.float32).reshape(2, 3)) * 0.5
         w = cv2.warpAffine(mask.astype(np.float32), IM, (W // 2, H // 2)) * float(alpha)
         _MK["%d_%d" % (_cur[0]["g"], _cur[0]["slot"])] = np.clip(w * 255, 0, 255).astype(np.uint8); _cur[0]["mask"] = round(float(mask.mean()), 4)
+        # the placement the paste ACTUALLY used, recovered from M: the record's kps are taken before any hold changes
+        # them, so a probe reading those is blind to every change made at the paste (v11.2.242)
+        try:
+            _sz = float(mask.shape[0]); _T = swap_engine.ARCFACE_DST.astype(np.float32) * (_sz / 112.0)
+            _IM = cv2.invertAffineTransform(np.asarray(M, np.float32).reshape(2, 3))
+            _cur[0]["mkps"] = [[round(float(_IM[0, 0] * x + _IM[0, 1] * y + _IM[0, 2]), 2),
+                                round(float(_IM[1, 0] * x + _IM[1, 1] * y + _IM[1, 2]), 2)] for x, y in _T]
+        except Exception:
+            pass
     return _pb0(img, fake, mask, M, alpha=alpha, orig=orig, track=track)
 swap_engine.AlignedCompositor.paste_back = staticmethod(_pb1)
 _as0 = swap_engine.MultiFaceTracker.assign

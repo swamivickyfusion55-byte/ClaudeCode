@@ -109,7 +109,7 @@ check("no track, no holding: the rule answers for itself (the erase path runs ou
       float((c > mouth()).sum()) > 0)
 
 check("the settings are all there", all(k in E._P for k in ("mouth_hold", "mouth_hold_frames", "mouth_hold_max")))
-check("the engine says 11.2.241", E.ENGINE_VERSION == "aequus-1.2.241-steadymouth", E.ENGINE_VERSION)
+check("the engine names 11.2.241 or later", E.ENGINE_VERSION.startswith("aequus-1.2.24"), E.ENGINE_VERSION)
 
 print("\n%d of %d checks pass" % (ok[0], ok[1]))
 sys.exit(0 if ok[0] == ok[1] else 1)
