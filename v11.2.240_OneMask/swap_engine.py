@@ -232,7 +232,13 @@ _P = {
     "side_free_age_max": 8,         # ...for at most this many frames
     # v11.2.240 (SDOS-240) one mask: the strictest cut decides instead of all of them multiplied together. 0 = 11.2.239 exactly.
     "kps_roll_ema": 0.25,           # v11.2.240 (SDOS-240): how fast the eye line's angle follows (0 = 11.2.239, no damping of roll)
-    "mouth_keep": 1,                # v11.2.240 (SDOS-240): the inside of the mouth is never cut, no per-frame decision (0 = 11.2.239's judgement)
+    "mouth_keep": 0,                # v11.2.240 (SDOS-240): the inside of the mouth is never cut, no per-frame decision. OFF: it is too blunt.
+                                    # Forcing the inner lip contour to "face" also forces it where an OBJECT is at the mouth, so a cup held to the
+                                    # lips was painted over (unit232: "a cup from below at the mouth: still an object" failed, difference 1.0).
+                                    # Certainty cannot separate the two either - the net gives an empty mouth 0.05 and a cup 0.00. Only the
+                                    # connectivity test of 11.2.232 can (an object runs in one piece out of the face, a mouth is an island), so the
+                                    # judgement has to stay; what must change is that it is taken afresh every frame. The fix is to make the
+                                    # judgement STICKY (hysteresis), which is what VisoMaster ships as its Mouth Action Detector.
     "mouth_keep_erode": 0.012,      # ...the inner lip contour pulled in by this much of the crop, so the lip line itself still obeys the model
     "mask_least": 0,                # the cut maps are combined by the least of them, not by their product. OFF by default:
                                     # the idea follows FaceFusion and is sound, but it could not be VALIDATED here - the
@@ -2278,7 +2284,7 @@ def _mouth_is_face(m, pts_aligned, size):
         #
         # An object really at the mouth is not drawn over: it is taken out of the network's INPUT and put back over the
         # result by the separate rule of 11.2.214, which this does not touch.
-        if bool(int(_P.get("mouth_keep", 1))):
+        if bool(int(_P.get("mouth_keep", 0))):
             _ip = np.zeros((W, W), np.uint8)
             cv2.fillConvexPoly(_ip, cv2.convexHull(np.round(pts[_LIPS_IN]).astype(np.int32)), 1)
             _er = int(max(1, round(float(_P.get("mouth_keep_erode", 0.012)) * W)))

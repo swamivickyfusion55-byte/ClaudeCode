@@ -105,15 +105,16 @@ t5 = E.TrackState(0); t5.occ_frac = 0.40
 g1 = pmask(wide, t5); g2 = pmask(narrow, t5)
 check("side_shape_ema=0 restores 11.2.238 exactly", float(np.abs(g2 - f2).max()) < 1e-6)
 E.configure(side_shape_ema=0.6)
-check("what covers the face is still cut by the occlusion model on the very frame it arrives (that cut is after the easing, untouched)",
-      "mask = mask * _K" in open(sys.argv[1] + "/swap_engine.py").read())
+_src = open(sys.argv[1] + "/swap_engine.py").read()
+check("what covers the face is still cut by the occlusion model on the very frame it arrives (that cut is applied after the easing)",
+      ("mask = mask * _K" in _src) or ("_least(mask, _K)" in _src))
 
 # ---- 3. the covered share is recorded --------------------------------------
 check("the settings are all there", all(k in E._P for k in
       ("occ_steady", "occ_steady_lo", "occ_steady_hi", "side_free_hold", "side_free_trust",
        "side_free_age_max", "side_shape_ema", "side_shape_fast_cut")))
 check("a new face starts with nothing over it", float(E.TrackState(0).occ_frac) == 0.0)
-check("the engine says 11.2.239", E.ENGINE_VERSION == "aequus-1.2.239-steadyshape", E.ENGINE_VERSION)
+check("the engine names a version of 11.2.239 or later", E.ENGINE_VERSION.startswith("aequus-1.2.2") and int(E.ENGINE_VERSION.split("-")[1].split(".")[-1]) >= 239, E.ENGINE_VERSION)
 
 print("\n%d of %d checks pass" % (ok[0], ok[1]))
 sys.exit(0 if ok[0] == ok[1] else 1)
