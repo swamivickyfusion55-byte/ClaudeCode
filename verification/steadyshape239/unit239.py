@@ -63,7 +63,7 @@ def pmask(seg, track, **kw):
     """profile_mask with the occlusion model replaced by a fixed answer"""
     old_raw, old_mouth = E.occ_net_raw, E._mouth_is_face
     E.occ_net_raw = lambda a: seg
-    E._mouth_is_face = lambda m, p, s: m
+    E._mouth_is_face = lambda m, p, s, **kw: m      # v11.2.241 added track=/vote= to the real one
     try:
         return E.profile_mask(img, pts, size, side=None, track=track, **kw)
     finally:
