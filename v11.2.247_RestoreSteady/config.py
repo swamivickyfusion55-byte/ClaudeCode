@@ -282,8 +282,8 @@ SPLIT_MAX_PARTS = 10
 DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
 FPS = [15, 24, 30, 40, 50, 60]
 
-VERSION = "v11.2.246"
-BUILD = "SteadyMask · a face that nobody is touching is painted through a steadier mask, so the edge of the replacement stops crawling from frame to frame on footage with grain or heavy compression: on a profile behind an object the paint moves 0.0475 a frame instead of 0.0503, and under a hand 0.0157 instead of 0.0172, with no frame arriving later and no frame showing the original face. A face IN CONTACT keeps exactly what it had: steadying those too carried the paint onto the partner's face in a kiss (at most 0.13 of it before, 0.25 after), and a kiss that paints across the other person is the worse fault. · Four things reported as causes of the flicker were measured and are not: the smoothing of the five placement points (no change on any clip, now off), the placement itself (the paste matches the engine's own alignment to 0.022%), the occlusion guard (warm-up frames only) and the fade back to the original on a hard turn (held at full strength since 11.2.231)."
+VERSION = "v11.2.247"
+BUILD = "RestoreSteady · how much the restorer puts on a face no longer drifts from frame to frame as it did: on a profile behind an object the amount moves 0.016 a frame instead of 0.027, on a turn 0.011 instead of 0.016, and the worst single step falls from 0.085 to 0.050, for 1-3 % less restoration. 11.2.240 added this easing for exactly this fault and set it too weak. · The per-frame record now counts the frames the restorer SKIPS: it held only the frames that were restored, so a face alternating between restored and not restored read as perfectly steady and the count of skipped frames was always nil - the blind spot that let this sit through 11.2.240 and 11.2.242. · Also carries 11.2.246's steadier mask for a face alone in the frame, and wires the head's turn to the main swap paths for the side-profile re-projection, which stays switched off (turn_warp 0) as 11.2.231 left it."
 VERSION_FULL = f"{VERSION} ({BUILD})"
 
 @dataclass
@@ -473,7 +473,13 @@ GPEN_SHA256 = "bad8bf0426873828df2dbf4e3b3d9ababba9da7965b8b72426569486f7ae5c25"
 GPEN_BYTES = 75792988
 # blend: share of the restored face mixed over the plain upscale (1 = restorer only, 0 = off).
 # sharp_cap: how much finer the face may be than the footage. 1.25 was cutting a soft shot to a few percent.
-ENHANCE_GPEN = {"blend": 0.6, "sharp_cap": 1.25, "steady": 0.5, "blend_ema": 0.6}   # v11.2.240: blend_ema eases the amount of restoration from the frame before (0 = 11.2.239)
+ENHANCE_GPEN = {"blend": 0.6, "sharp_cap": 1.25, "steady": 0.5, "blend_ema": 0.80}   # v11.2.247: 0.6 -> 0.80. How much the restorer put on a face still
+# drifted frame to frame under grain: 0.027 of a 0.6 scale a frame on a profile behind an object, 0.016 on a
+# turn, worst single step 0.085 - the same size 11.2.240 called a fault when it added this easing. Measured
+# 0.60 / 0.80 / 0.90: the drift falls 0.027 / 0.016 / 0.010 on the profile and 0.016 / 0.011 / 0.007 on the
+# turn, monotone, while the mean amount restored falls 0.441 / 0.436 / 0.422 and 0.370 / 0.359 / 0.343.
+# 0.80 takes out a third to two fifths of the drift for 1-3 % less restoration. 0.90 takes out more but
+# costs 4-7 %, and lags a real change in the footage by about 0.4 s at 25 fps.   # v11.2.240: blend_ema eases the amount of restoration from the frame before (0 = 11.2.239)
 
 # The 3D effect's "AI scene depth" since v11.2.224 (SDOS-224): Depth Anything V2 Small, ONNX export by onnx-community, pinned to
 # a revision; downloaded at the first job that asks for it. Licence: Apache-2.0 (the Small model only; Base / Large are not).

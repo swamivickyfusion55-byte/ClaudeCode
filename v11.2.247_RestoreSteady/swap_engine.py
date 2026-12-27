@@ -62,7 +62,7 @@ __all__ = [
     "ENGINE_VERSION",
 ]
 
-ENGINE_VERSION = "aequus-1.2.246-ownframe"
+ENGINE_VERSION = "aequus-1.2.247-restoresteady"
 
 log = logging.getLogger("swamitech.engine")
 
