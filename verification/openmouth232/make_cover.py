@@ -1,4 +1,4 @@
-"""make_cover.py OUT.mp4 [frames=70] [yaw=10] [light=1] [kind=arm|hair|head|bar|none] [col=B,G,R] [seed=0]: the rendered head, turning a little, with something in FRONT of it that comes in,
+"""make_cover.py OUT.mp4 [frames=70] [yaw=10] [light=1] [kind=arm|hair|head|bar|none] [sweep=5] [rollsweep=3] [col=B,G,R] [seed=0]: the rendered head, turning a little, with something in FRONT of it that comes in,
 stays and slides slowly, and leaves: an arm (skin coloured, shaded), a curtain of hair (dark strands), the back of another head. Truth OUT_gt.npz (half size): a = the visible
 face, o = the thing in front, kps."""
 import sys, os, math, subprocess, numpy as np, cv2
@@ -13,7 +13,10 @@ def back(pt):
 K3 = np.array([back(p) for p in f.kps]); l = f.landmark_2d_106; fm = np.zeros((H, W), np.uint8); o_ = l[:33]; top = l[:, 1].min() - .1 * np.ptp(l[:, 1]); cv2.fillConvexPoly(fm, cv2.convexHull(np.vstack([o_, [[o_[:, 0].min(), top], [o_[:, 0].max(), top]]]).astype(np.int32)), 1); FT = np.zeros(len(h.F), bool); FT[np.unique(idb[(fm > 0) & (idb >= 0)])] = True; del fa
 YY, XX = np.mgrid[0:H, 0:W].astype(np.float32); rg = np.random.default_rng(5); tex = cv2.GaussianBlur(rg.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 6) * 40; strand = cv2.GaussianBlur(rg.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=1.6, sigmaY=40) * 260
 def frame(i):
-    yw, pt, rl = YAW + 5 * math.sin(i / 16.0), 3 * math.sin(i / 21.0), 3 * math.sin(i / 25.0); c = (640 + 14 * math.sin(i / 19.0), 400); r, _, ib = h.render(yw, pt, rl, W, H, c, HP, bg); q = h.project(K3, yw, pt, rl, W, H, c, HP); face = (ib >= 0) & FT[np.clip(ib, 0, None)]
+    # v11.2.245: SWEEP turns the head properly. Every clip until now moved it +-5 deg, which is why no measurement here
+    # could ever see what a rule that damps rotation costs on a head that really turns.
+    _sw, _rs = float(KW.get("sweep", 5)), float(KW.get("rollsweep", 3))
+    yw, pt, rl = YAW + _sw * math.sin(i / 16.0), 3 * math.sin(i / 21.0), _rs * math.sin(i / 25.0); c = (640 + 14 * math.sin(i / 19.0), 400); r, _, ib = h.render(yw, pt, rl, W, H, c, HP, bg); q = h.project(K3, yw, pt, rl, W, H, c, HP); face = (ib >= 0) & FT[np.clip(ib, 0, None)]
     s = np.clip((i - 8) / 14.0, 0, 1) * np.clip((N - 6 - i) / 12.0, 0, 1); s = s * s * (3 - 2 * s); m_ = q[3:].mean(0); e_ = q[:2].mean(0); fh = np.linalg.norm(m_ - e_); sl = 0.16 * fh * math.sin(i / 7.0)                       # comes in, slides to and fro
     if KIND == "none": m = np.zeros((H, W), bool); col = np.zeros((H, W, 3), np.float32)
     elif KIND == "arm":                                                                                                    # lies across the cheek and the mouth's corner, from the lower right

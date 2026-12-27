@@ -40,16 +40,34 @@ t = E.TrackState(0)
 seq = [mouth(), face(), mouth(), face(), mouth(), face()]      # open / shut every other frame
 r = run(seq, t)
 put = [float((a > m).sum()) > 0 for a, m in zip(r, seq)]
-check("a verdict that alternates every frame is not acted on (that alternation IS the flicker)",
-      sum(put) == 0 or sum(put) == len(put), "frames where the mouth was put back: %s" % put)
+# v11.2.245: the assertion 11.2.241 made here was that NOTHING is put back while the answer alternates. That was the
+# mistaken design - it is what stopped the mouth being put back at all. What must hold is that every frame on which a
+# mouth IS found gets it back. (The frames in between are a plain face map, whose mouth already reads as face, so
+# there is nothing to put back on them and the measurement reads False whatever the rule did.)
+check("every frame on which a mouth is found gets it back, even while the answer alternates",
+      all(put[k] for k in range(0, len(put), 2)), "frames where the mouth was put back: %s" % put)
 
-# ---- 2. a real change is followed, one frame later --------------------------
+# ---- 2. a mouth is put back AT ONCE (v11.2.245) ------------------------------
 t2 = E.TrackState(0)
 seq2 = [face()] * 2 + [mouth()] * 6
 r2 = run(seq2, t2)
 on = [bool(float((a > m).sum()) > 0) for a, m in zip(r2, seq2)]
-check("a mouth that really opens IS put back, from the second frame of it",
-      (not any(on[:2])) and on[3] and on[-1], "per frame: %s" % on)
+check("a mouth that opens is put back on the VERY FIRST frame of it (11.2.241 made it wait, and an alternating "
+      "answer then never reached two in a row, so it was never put back at all)",
+      (not any(on[:2])) and on[2] and on[-1], "per frame: %s" % on)
+
+# An answer that alternates must now still put the mouth back, not withhold it for ever. The mouth is there on every
+# frame; the rule misjudges it as an object on every other one. (A plain face map cannot be used here: its mouth already
+# reads as face, so there is nothing to put back and the measurement reads False whatever the rule did.)
+def mis():
+    m = mouth(); cv2.line(m, (cx + 10, 186), (255, 215), 0.0, 14); return m
+t2b = E.TrackState(0)
+seq2b = [mouth(), mis(), mouth(), mis(), mouth(), mis(), mouth(), mis()]
+r2b = run(seq2b, t2b)
+put2b = [bool(float((a > m).sum()) > 0) for a, m in zip(r2b, seq2b)]
+check("an alternating answer keeps the mouth painted on every frame, instead of never painting it (11.2.244 painted "
+      "it on 43 of 6986 looks against 649 of 9367 before)",
+      all(put2b), "painted on: %s" % put2b)
 
 # ---- 3. the case that broke 11.2.240: a cup is never painted over -----------
 t3 = E.TrackState(0)
