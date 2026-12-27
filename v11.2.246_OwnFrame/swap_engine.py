@@ -111,6 +111,10 @@ _P = {
     # fault a kiss must not have.  So the steadier value is used only where it was free.
     # Set equal to mask_ema to get 11.2.245's behaviour back.
     "mask_ema_free": 0.20,   # ...the mask's rate when no other face is touching this one
+    # ...and a face counts as touching for this many frames after it last was. The flag drops
+    # out on single frames in a kiss (the partner is not always seen), and without this the
+    # steadier mask slips through on those frames and reaches the partner's face.
+    "mask_free_after": 15,
     # colour transfer (SoftStable brightness-only)
     "cm_strength_ab": 0.85,  # chroma follows the target scene strongly
     "cm_strength_l": 0.42,   # CinemaQA: steadier than SoftStable 0.45
@@ -1244,6 +1248,7 @@ class TrackState:
                  "emb", "id_lock", "hits", "missed", "mask_ema", "cm_dmean", "cm_ratio",
                  "flip_votes", "crossing", "last_face", "det_score", "last_hit_bbox",
                  "hull_ema", "occl_w", "alpha_ema", "last_dt", "last_hit_kps", "_contact_vel",
+                 "_contact_hold",
                  "fake", "fake_corr", "fake_size", "fake_frame",
                  "_frame_wh", "_paste_frozen", "_reacquired",
                  "confirm_hits", "_confirm_ease", "ab_bbox", "ab_kps",
@@ -1346,6 +1351,7 @@ class TrackState:
         self.hits = 0
         self.missed = 0
         self.mask_ema = None
+        self._contact_hold = 0
         self.cm_dmean = None     # np.float32[3]  LAB mean delta
         self.cm_ratio = None     # np.float32[3]  LAB std ratio
         self.flip_votes = 0
@@ -2176,7 +2182,17 @@ class TrackState:
         self.fake_frame = int(frame_ord)
 
     def smooth_mask(self, mask: np.ndarray, contact: bool = True) -> np.ndarray:
-        """``contact`` false (nobody touching this face) earns the steadier rate."""
+        """``contact`` false (nobody touching this face) earns the steadier rate.
+
+        Contact is remembered for mask_free_after frames: the partner is not seen on every
+        frame of a kiss, and a single frame of "nobody there" is not a reason to loosen a
+        mask that can then reach across onto the other person.
+        """
+        if contact:
+            self._contact_hold = int(_P.get("mask_free_after", 15))
+        elif getattr(self, "_contact_hold", 0) > 0:
+            self._contact_hold -= 1
+            contact = True
         a = float(_P["mask_ema"] if contact else _P.get("mask_ema_free", _P["mask_ema"]))
         if a <= 0 or self.mask_ema is None or self.mask_ema.shape != mask.shape:
             self.mask_ema = mask.astype(np.float32).copy()
