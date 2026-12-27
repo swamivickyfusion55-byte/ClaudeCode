@@ -222,7 +222,17 @@ _P = {
     "contact_side_face": 0.35,      # the model's face map is used when it covers this share of the face's own side...
     "contact_side_hold": 15,        # ...else the last one that did, for up to this many frames, then the landmark outline
     # v11.2.239 (SDOS-239) a face in side view with part of it covered (an arm, a hand, hair). Each 0 restores 11.2.238 exactly.
-    "occ_steady": 0.55,             # ...the placement is held toward the frame before by up to this much while it is covered
+    # v11.2.245 (SDOS-245): OFF. Measured end to end on a head sweeping +-45 deg of yaw and +-18 of roll - the first
+    # test clip in this series that turns at all; every earlier one moved +-5 deg, which is why neither rule was ever
+    # judged on a turning head. Placement error / jitter per frame, as a share of the eye-mouth distance:
+    #     hold on,  roll on   31.63 / 0.328      <- 11.2.244's defaults
+    #     hold on,  roll off  31.49 / 0.325
+    #     hold off, roll on   31.45 / 0.303
+    #     hold off, roll off  31.32 / 0.302      <- before 11.2.239, and the best of the four on BOTH
+    # The hold makes the jitter 8% WORSE on a turning head, which is the opposite of what it is for, and adds lag with
+    # it. Against that it bought 0.012% of jitter on a near-frontal covered face - a tenth of a pixel. It was reported
+    # as a moving patch on head turns, with earlier versions better, and the measurement agrees. Set to 0.55 to restore.
+    "occ_steady": 0.0,              # ...the placement is held toward the frame before by up to this much while it is covered
     "occ_steady_lo": 0.005,         # ...from this share of the face left unpainted (measured: 0.000-0.002 with nothing in front)
     "occ_steady_hi": 0.03,          # ...to this share, where the hold is at its strongest
     "occ_steady_move": 0.06,        # ...and off again as the EYES travel this far in a frame (in eye distances)...
@@ -231,7 +241,11 @@ _P = {
     "side_free_trust": 0.30,        # ...trusted while it still finds face over this share of the face's own middle
     "side_free_age_max": 8,         # ...for at most this many frames
     # v11.2.240 (SDOS-240) one mask: the strictest cut decides instead of all of them multiplied together. 0 = 11.2.239 exactly.
-    "kps_roll_ema": 0.25,           # v11.2.240 (SDOS-240): how fast the eye line's angle follows (0 = 11.2.239, no damping of roll)
+    # v11.2.245 (SDOS-245): OFF, for the same measurement. Damping the eye line's angle costs 0.14% of the eye-mouth
+    # distance in lag on a turning head and buys 0.003% of jitter. The 1.18x gain through the swap network that it was
+    # built on was a perturbation study, never an end-to-end measurement, and end to end it does not pay. Set to 0.25
+    # to restore 11.2.244.
+    "kps_roll_ema": 0.0,            # v11.2.240 (SDOS-240): how fast the eye line's angle follows (0 = no damping of roll)
     # v11.2.241 (SDOS-241) the mouth-or-object verdict is held across frames. 0 = 11.2.240 (re-decided every frame).
     "mouth_hold": 1,
     "mouth_hold_frames": 2,         # ...frames running before the mouth is GIVEN UP (an object has arrived)
@@ -1857,7 +1871,7 @@ class TrackState:
                 # line's angle is eased toward a slow average of itself, about
                 # the constellation's own centre: nothing else moves, so a head
                 # that really tilts still follows, only not frame by frame.
-                _rw = float(_P.get("kps_roll_ema", 0.25) or 0.0)
+                _rw = float(_P.get("kps_roll_ema", 0.0) or 0.0)
                 if _rw > 0.0 and sm.shape[0] >= 2:
                     _r = float(np.arctan2(sm[1, 1] - sm[0, 1], sm[1, 0] - sm[0, 0]))
                     if self.kps_roll is None:
@@ -4276,7 +4290,7 @@ class AlignedCompositor:
         taken off by the EYES' own travel, which an arm over the mouth does not disturb, so a head that turns or walks
         is placed by this frame's reading as before."""
         try:
-            w0 = float(_P.get("occ_steady", 0.55) or 0.0)
+            w0 = float(_P.get("occ_steady", 0.0) or 0.0)
             kp = getattr(face, "kps", None)
             if w0 <= 0.0 or track is None or kp is None:
                 return
