@@ -283,7 +283,7 @@ DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
 FPS = [15, 24, 30, 40, 50, 60]
 
 VERSION = "v11.2.248"
-BUILD = "HoldThrough · meant to stop the person's own face coming back on kisses, fast turns and side views: no occlusion guard on a face carried through a missed detection or while two faces cross, a wider touching distance for side-view kisses, a longer hold after contact (2 s), and a stricter, slower rule before a turned head gets its own face back. Built on 11.2.247. TRIAL: comparison with 11.2.247 still running when packaged."
+BUILD = "HoldThrough · no occlusion guard on a face carried through a missed detection or while two faces cross, and a wider touching distance for side-view kisses. The turn-away settings are as in 11.2.247: the proposed ones did worse on the turn-away test. On the test clips this looks the same as 11.2.247."
 VERSION_FULL = f"{VERSION} ({BUILD})"
 
 @dataclass

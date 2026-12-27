@@ -346,13 +346,13 @@ _P = {
     "turn_check": 0.40,              # the model is asked only when the 5 points' nose offset is this many eye distances (~38 deg+)
     "turn_steady": 1,                # v11.2.231 (SDOS-231): one decision per turn-away instead of an opacity that follows every reading (0 = 11.2.230)
     "turn_away": 82.0,               # ... a detection shows a head turned past profile when the 3D model reads at least this ...
-    "turn_away_off": 3.15,            # ... AND its 5 points' nose offset is at least this many eye distances (profile 0.5-2.3, past it 3 and more) ...
+    "turn_away_off": 2.6,            # ... AND its 5 points' nose offset is at least this many eye distances (profile 0.5-2.3, past it 3 and more) ...
     "turn_away_box": 0.53,           # ... AND its box is at most this wide for its height (0.55 at 80 deg, 0.50 at 90, 0.46 from 100)
     "turn_away_box_sure": 0.51,      # ... or, whatever the model reads (past 100 deg it reads 50-60 again), a box this narrow with a nose offset of 3 and more
-    "turn_vote_away": 0.82,          # ... the own face is given back when this share of the detections around the frame shows that ...
+    "turn_vote_away": 0.65,          # ... the own face is given back when this share of the detections around the frame shows that ...
     "turn_vote_back": 0.35,          # ... and the replacement comes back when at most this share still does
     "turn_win": 0.30,                # ... readings from this long before to this long after the frame (s)
-    "turn_xfade": 0.45,              # ... each change is one cross-fade this long (s)
+    "turn_xfade": 0.27,              # ... each change is one cross-fade this long (s)
     "turn_ema_up": 0.70,             # smoothing on the track: a reading more turned than the last counts this much...
     "turn_ema_down": 0.50,           # ...a less turned one this much
     # v11.2.214 (SDOS-214): an object at the mouth or chin (an ice cream bar half in the open mouth, a cone, a spoon) is taken out of the picture
@@ -369,7 +369,7 @@ _P = {
                                      # face is then read on the detector's full input (0 = all at full size)
     "turn_contact": 1,               # v11.2.215: the turn rule (turn_lo / turn_hi) stands aside for a face touching another (a kiss): the
                                      # 3D-landmark model reads such a face 8-15 deg more turned than it is (0 = 11.2.214)
-    "turn_contact_hold": 2.0,        # ... and for this long (s) after the faces part
+    "turn_contact_hold": 0.5,        # ... and for this long (s) after the faces part
     # v11.2.229 (SDOS-229): the swapped face re-projected as if turned further, so its eyes and lips are drawn at the head's angle
     "turn_warp": 0,                  # 0 = 11.2.228. v11.2.231: OFF - on a real swap at 78-86 deg the mouth was moved out of the paint and vanished (SDOS-231)
     "turn_warp_cap": 55.0,           # the swap network draws a face's features as for a head turned at most about this far (deg) ...
