@@ -17,6 +17,9 @@ def stat(pfx, clip):
     t = open(f, errors="replace").read()
     if "Traceback" in t:
         return {"crashed": 1.0}
+    if "FACE PAINTED ON" not in t:
+        return None            # still running: a half-written log is not a result, and reading it as zero marks a
+                               # finished clip WORSE for no reason. The gate must not produce false alarms of its own.
     d = {}
     m = re.search(r"FACE PAINTED ON (\d+)/(\d+)", t)
     if m:
@@ -62,12 +65,12 @@ MEASURES = [("painted %", +1, 0.5), ("mouth put back /1000 looks", +1, 3.0),
             ("gender readings dropped", 0, 1e9), ("placement error %", -1, 0.10),
             ("placement jitter %", -1, 0.010), ("crashed", -1, 0.0)]
 print("%-8s %-28s %10s %10s %9s" % ("clip", "measure", OLD, NEW, "change"))
-bad = []
+bad, pend = [], []
 for c in CLIPS:
     a, b = stat(OLD, c), stat(NEW, c)
     if a is None or b is None:
-        print("%-8s %-28s %10s %10s" % (c, "(did not run)", "yes" if a else "no", "yes" if b else "no"))
-        bad.append((c, "did not run"))
+        print("%-8s %-28s %10s %10s" % (c, "(not finished)", "yes" if a else "no", "yes" if b else "no"))
+        pend.append(c)
         continue
     for name, better, noise in MEASURES:
         if name not in a and name not in b:
@@ -79,8 +82,10 @@ for c in CLIPS:
             bad.append((c, name))
         print("%-8s %-28s %10.2f %10.2f %+9.2f%s" % (c, name, x, y, y - x, mark))
 print()
+if pend:
+    print("%d clip(s) have not finished: %s - the panel is NOT complete" % (len(pend), ", ".join(pend)))
 if bad:
     print("%d measure(s) got worse: %s" % (len(bad), ", ".join("%s/%s" % t for t in bad)))
-else:
+elif not pend:
     print("nothing got worse across the panel")
-sys.exit(1 if bad else 0)
+sys.exit(1 if (bad or pend) else 0)
