@@ -103,6 +103,14 @@ _P = {
     "hull_dilate": 0.085,    # dilate hull by this fraction of crop size
     "hull_floor": 0.30,      # hull never removes more than (1-floor) of template
     "mask_ema": 0.36,        # SoftStable: match config (0.36)
+    # 11.2.246: a face with NOBODY touching it gets a steadier mask than one in contact.
+    # Measured on grain-and-compression clips: steadying every face alike took the paint's
+    # movement down on a profile behind an object (0.0503 to 0.0475) and on a hand over a
+    # face (0.0172 to 0.0157), but it also carried the paint further onto the PARTNER's face
+    # in a kiss (at most 0.13 to 0.25 on one head, 0.08 to 0.17 on the other) - the very
+    # fault a kiss must not have.  So the steadier value is used only where it was free.
+    # Set equal to mask_ema to get 11.2.245's behaviour back.
+    "mask_ema_free": 0.20,   # ...the mask's rate when no other face is touching this one
     # colour transfer (SoftStable brightness-only)
     "cm_strength_ab": 0.85,  # chroma follows the target scene strongly
     "cm_strength_l": 0.42,   # CinemaQA: steadier than SoftStable 0.45
@@ -247,7 +255,13 @@ _P = {
     # to restore 11.2.244.
     # v11.2.246 (SDOS-246): the movement is split into a shift, a turn, a change of size and the rest, each filtered by
     # its OWN speed, so a head that only turns no longer reads as "moving fast" and open the filter for everything.
-    "kps_decompose": 1,             # 0 = 11.2.245 exactly (one filter, one speed, in raw pixels)
+    # OFF by default: measured on four whole-job runs (profile+cover and a 45 deg turn, clean and
+    # with grain and compression) it changes nothing - placement jitter 0.735 against 0.729, and
+    # 0.681 against 0.678.  It is a real gain only against detector tremble (a still head trembles
+    # 0.416 px a frame against 0.477), and the detector trembles the same 1.4-1.5 px a frame on
+    # real faces as on the test head, so there is no footage where it has been shown to help.
+    # Kept, with its tests, because the mechanism is sound; set to 1 to try it.
+    "kps_decompose": 0,             # 0 = 11.2.245 exactly (one filter, one speed, in raw pixels)
     # 11.2.246: the frame-to-frame movement of the five points is split into a shift, a turn,
     # a change of size and what none of those explain (the "jiggle"), and each part is filtered
     # by its OWN speed.  The shift, the turn and the change of size keep 11.2.245's filter
@@ -2161,8 +2175,9 @@ class TrackState:
         self.fake_size = int(fake.shape[0]) if fake is not None else 0
         self.fake_frame = int(frame_ord)
 
-    def smooth_mask(self, mask: np.ndarray) -> np.ndarray:
-        a = float(_P["mask_ema"])
+    def smooth_mask(self, mask: np.ndarray, contact: bool = True) -> np.ndarray:
+        """``contact`` false (nobody touching this face) earns the steadier rate."""
+        a = float(_P["mask_ema"] if contact else _P.get("mask_ema_free", _P["mask_ema"]))
         if a <= 0 or self.mask_ema is None or self.mask_ema.shape != mask.shape:
             self.mask_ema = mask.astype(np.float32).copy()
         else:
@@ -3976,7 +3991,10 @@ class AlignedCompositor:
 
         mask = np.clip(mask, 0.0, 1.0).astype(np.float32)
         if track is not None:
-            mask = track.smooth_mask(mask)
+            # in contact with another face (touching, or someone in front) the mask keeps its
+            # old rate: a steadier one reaches further onto the partner - see mask_ema_free
+            _in_contact = bool(getattr(face, "_partners", None)) or bool(rivals)
+            mask = track.smooth_mask(mask, contact=_in_contact)
         # v11.2.206: the occlusion model runs first, so its view (anywhere on the face) can confirm the colour test, and
         # the flow of the footage inside the crop moves last frame's cuts with the object.
         _raw = []
