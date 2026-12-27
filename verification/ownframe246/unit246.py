@@ -97,6 +97,39 @@ check("the jiggle's floor is well below the others and its beta well above",
       and E._P["kps_beta_res"] > E._P["kps_beta"] * 2.0,
       "floor %.3f against %.3f, beta %.3f against %.3f"
       % (E._P["kps_cutoff_res"], E._P["kps_min_cutoff"], E._P["kps_beta_res"], E._P["kps_beta"]))
+# --- the steadier mask, and the fields it needs ------------------------------
+# Both classes use __slots__, so a field that is not declared raises at the first assignment -
+# in a whole-job run, minutes in, not here.  This caught it twice; now it is a check.
+import numpy as _np
+_f = E.PredictedFace([0., 0., 10., 10.], _np.zeros((5, 2), _np.float32))
+_err = None
+try:
+    _f._scene_faces = 2
+    _f._partners = None
+except Exception as _e:
+    _err = _e
+check("a face can be told how many faces the frame holds (PredictedFace __slots__)",
+      _err is None and getattr(_f, "_scene_faces", None) == 2, str(_err or ""))
+
+_t = E.TrackState(0)
+_err = None
+try:
+    _t._contact_hold = 3
+except Exception as _e:
+    _err = _e
+check("a track can remember contact (TrackState __slots__)",
+      _err is None and getattr(_t, "_contact_hold", None) == 3, str(_err or ""))
+
+_m = _np.ones((16, 16), _np.float32)
+_t2 = E.TrackState(1)
+_t2.smooth_mask(_m, contact=False)
+_alone = float(E._P["mask_ema_free"])
+_t3 = E.TrackState(2)
+_t3.smooth_mask(_m, contact=True)
+check("the steadier rate is really steadier than the one used in company",
+      _alone < float(E._P["mask_ema"]),
+      "alone %.2f against %.2f in company" % (_alone, float(E._P["mask_ema"])))
+
 check("the engine says 11.2.246 or later", E.ENGINE_VERSION >= "aequus-1.2.246", E.ENGINE_VERSION)
 
 print("\n%d of %d checks pass" % (ok[0], ok[1]))

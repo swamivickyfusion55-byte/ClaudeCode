@@ -110,7 +110,7 @@ _P = {
     # in a kiss (at most 0.13 to 0.25 on one head, 0.08 to 0.17 on the other) - the very
     # fault a kiss must not have.  So the steadier value is used only where it was free.
     # Set equal to mask_ema to get 11.2.245's behaviour back.
-    "mask_ema_free": 0.20,   # ...the mask's rate when no other face is touching this one
+    "mask_ema_free": 0.20,   # ...the mask's rate when this face is the ONLY one in the frame
     # ...and a face counts as touching for this many frames after it last was. The flag drops
     # out on single frames in a kiss (the partner is not always seen), and without this the
     # steadier mask slips through on those frames and reaches the partner's face.
@@ -2272,7 +2272,8 @@ class PredictedFace:
                  "_partners",     # v11.2.210: the other faces touching this one (5 points, outline, in front or not)
                  "_hid",          # v11.2.210: its position is carried by its visible part (core_pipeline._HiddenHold)
                  "_erase_on",     # v11.2.214: this tier takes an object at the mouth out of the network's input (then the mask's cut for it applies too)
-                 "_turn_yaw_now")  # v11.2.229: this frame's own head turn (deg), for the face's re-projection at the paste
+                 "_turn_yaw_now",  # v11.2.229: this frame's own head turn (deg), for the face's re-projection at the paste
+                 "_scene_faces")  # v11.2.246: how many faces the frame holds at all (see mask_ema_free)
 
     def __init__(self, bbox, kps, lmk=None, emb=None, det_score=0.5):
         self.bbox = np.asarray(bbox, np.float32).reshape(4).copy()
@@ -4007,9 +4008,15 @@ class AlignedCompositor:
 
         mask = np.clip(mask, 0.0, 1.0).astype(np.float32)
         if track is not None:
-            # in contact with another face (touching, or someone in front) the mask keeps its
-            # old rate: a steadier one reaches further onto the partner - see mask_ema_free
-            _in_contact = bool(getattr(face, "_partners", None)) or bool(rivals)
+            # The steadier mask is used ONLY where it cannot reach another person: when this
+            # face is the only one in the frame.  Asking "is somebody touching this face right
+            # now" was tried and is not enough - in the kiss clip the engine sees the contact
+            # on 85 of 150 frames while the two faces are adjacent throughout, and on the rest
+            # the steadier mask reached onto the partner (0.07 of the other's face to 0.12).
+            # Remembering contact for a while did not close it either: the gaps come in blocks.
+            _others = getattr(face, "_scene_faces", None)
+            _in_contact = (bool(getattr(face, "_partners", None)) or bool(rivals)
+                           or _others is None or int(_others) > 1)
             mask = track.smooth_mask(mask, contact=_in_contact)
         # v11.2.206: the occlusion model runs first, so its view (anywhere on the face) can confirm the colour test, and
         # the flow of the footage inside the crop moves last frame's cuts with the object.

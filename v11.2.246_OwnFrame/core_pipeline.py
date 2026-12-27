@@ -3424,7 +3424,8 @@ def _swap_one(work, orig, face, src_face, quality, alpha=1.0, *,
     return _swap_one_legacy(work, orig, face, src_face, quality, alpha=alpha), False
 
 
-def _reuse_one(work, orig, rec, quality, *, rivals=None, cached=None, partners=None):
+def _reuse_one(work, orig, rec, quality, *, rivals=None, cached=None, partners=None,
+               scene_faces=None):
     """Composite an already-computed aligned swap onto THIS frame.
 
     Called for every output frame the swap network did not run on. Geometry,
@@ -3444,6 +3445,7 @@ def _reuse_one(work, orig, rec, quality, *, rivals=None, cached=None, partners=N
     face = _E.PredictedFace(rec["bbox"], rec["kps"], rec["lmk"], None, 0.5)
     face._track = track
     face._partners = partners            # v11.2.210: the faces touching this one, for the side-view rule of the mask
+    face._scene_faces = scene_faces      # v11.2.246: how many faces the frame holds at all (see mask_ema_free)
     face._hid = bool(rec.get("hid"))     # ...and whether its position is the carried one (_HiddenHold)
     face._erase_on = str(quality) in _ERASE_TIERS          # v11.2.214: the mask's cut for an object taken out of the network's input
     try:
@@ -9391,6 +9393,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                     cached = _nearest_aligned(slot, g)
                     if cached is not None:
                         trial, ok = _reuse_one(out, orig, rec, quality,
+                                               scene_faces=len(records or ()),
                                                rivals=rivals, cached=cached, partners=partners)
                     else:
                         # Cache miss: _swap_one tries aligned crop, then the
@@ -9404,6 +9407,7 @@ def _run_job_body_inner(jid, src_paths, vp, cfg):
                         face = _E.PredictedFace(rec["bbox"], rec["kps"], rec["lmk"], _emb, 0.5)
                         face.predicted = not bool(rec.get("det", True))
                         face._partners = partners
+                        face._scene_faces = len(records or ())   # v11.2.246: see mask_ema_free
                         face._hid = bool(rec.get("hid"))
                         trial, ok = _swap_one(out, orig, face, _src, quality,
                                               alpha=rec["alpha"], rivals=rivals)
