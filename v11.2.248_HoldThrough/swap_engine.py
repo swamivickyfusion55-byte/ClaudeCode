@@ -347,8 +347,8 @@ _P = {
     "turn_steady": 1,                # v11.2.231 (SDOS-231): one decision per turn-away instead of an opacity that follows every reading (0 = 11.2.230)
     "turn_away": 82.0,               # ... a detection shows a head turned past profile when the 3D model reads at least this ...
     "turn_away_off": 3.15,            # ... AND its 5 points' nose offset is at least this many eye distances (profile 0.5-2.3, past it 3 and more) ...
-    "turn_away_box": 0.47,           # ... AND its box is at most this wide for its height (0.55 at 80 deg, 0.50 at 90, 0.46 from 100)
-    "turn_away_box_sure": 0.46,      # ... or, whatever the model reads (past 100 deg it reads 50-60 again), a box this narrow with a nose offset of 3 and more
+    "turn_away_box": 0.53,           # ... AND its box is at most this wide for its height (0.55 at 80 deg, 0.50 at 90, 0.46 from 100)
+    "turn_away_box_sure": 0.51,      # ... or, whatever the model reads (past 100 deg it reads 50-60 again), a box this narrow with a nose offset of 3 and more
     "turn_vote_away": 0.82,          # ... the own face is given back when this share of the detections around the frame shows that ...
     "turn_vote_back": 0.35,          # ... and the replacement comes back when at most this share still does
     "turn_win": 0.30,                # ... readings from this long before to this long after the frame (s)

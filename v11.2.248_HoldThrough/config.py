@@ -282,8 +282,8 @@ SPLIT_MAX_PARTS = 10
 DUR = [10, 20, 30, 60, 90, 120, 150, 180, 240, 300, 360]
 FPS = [15, 24, 30, 40, 50, 60]
 
-VERSION = "v11.2.247"
-BUILD = "RestoreSteady · how much the restorer puts on a face no longer drifts from frame to frame as it did: on a profile behind an object the amount moves 0.016 a frame instead of 0.027, on a turn 0.011 instead of 0.016, and the worst single step falls from 0.085 to 0.050, for 1-3 % less restoration. 11.2.240 added this easing for exactly this fault and set it too weak. · The per-frame record now counts the frames the restorer SKIPS: it held only the frames that were restored, so a face alternating between restored and not restored read as perfectly steady and the count of skipped frames was always nil - the blind spot that let this sit through 11.2.240 and 11.2.242. · Also carries 11.2.246's steadier mask for a face alone in the frame, and wires the head's turn to the main swap paths for the side-profile re-projection, which stays switched off (turn_warp 0) as 11.2.231 left it."
+VERSION = "v11.2.248"
+BUILD = "HoldThrough · meant to stop the person's own face coming back on kisses, fast turns and side views: no occlusion guard on a face carried through a missed detection or while two faces cross, a wider touching distance for side-view kisses, a longer hold after contact (2 s), and a stricter, slower rule before a turned head gets its own face back. Built on 11.2.247. TRIAL: comparison with 11.2.247 still running when packaged."
 VERSION_FULL = f"{VERSION} ({BUILD})"
 
 @dataclass
