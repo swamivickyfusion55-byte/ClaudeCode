@@ -2870,6 +2870,10 @@ def _gpen_restore(crop, target=None, prev_detail=None, prev_blend=None):
                 # the size of its neighbours, so the paste's sharpness stepped down and up again on single frames.
                 with _GPEN_LOCK:
                     _GPEN["skipped"] = _GPEN.get("skipped", 0) + 1
+                    # v11.2.247: a skipped frame belongs in the record too, as -1. Without it the
+                    # sequence held only the frames that WERE restored, so a face alternating
+                    # between restored and not restored read as perfectly steady.
+                    _GPEN.setdefault("seq", []).append(-1.0)
                 # v11.2.242 (SDOS-242): give back the strength this face HAD, not 0.0. 11.2.240 returned 0.0 here, the
                 # caller stored it (0.0 is not None), and the next frames then eased up from zero instead of carrying on
                 # - so each skipped frame dragged a run of frames after it down. That is the opposite of what the skip
