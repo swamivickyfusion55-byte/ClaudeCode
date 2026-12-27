@@ -40,6 +40,7 @@ if KW.get("drop"):
     _clip_src = KW.get("clip")
     _gt = np.load(os.path.splitext(_clip_src)[0] + "_gt.npz")["kps"]
     _cap = cv2.VideoCapture(_clip_src); _sigs = []
+    _clip_w = float(_cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1280.0      # the truth is in the clip's own pixels (was assumed 1280)
     while True:
         _ok, _f = _cap.read()
         if not _ok:
@@ -58,7 +59,7 @@ if KW.get("drop"):
     def _mdf(frm, *a, **k):
         try:
             s = cv2.resize(cv2.cvtColor(frm, cv2.COLOR_BGR2GRAY), (64, 36), interpolation=cv2.INTER_AREA).astype(np.float32)
-            _CUR["idx"] = int(np.argmin(np.abs(_sigs - s[None]).mean(axis=(1, 2)))); _CUR["sx"] = float(frm.shape[1]) / 1280.0
+            _CUR["idx"] = int(np.argmin(np.abs(_sigs - s[None]).mean(axis=(1, 2)))); _CUR["sx"] = float(frm.shape[1]) / _clip_w
         except Exception:
             _CUR["idx"] = -1
         return _orig_mdf(frm, *a, **k)
