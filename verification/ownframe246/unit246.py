@@ -130,7 +130,8 @@ check("the steadier rate is really steadier than the one used in company",
       _alone < float(E._P["mask_ema"]),
       "alone %.2f against %.2f in company" % (_alone, float(E._P["mask_ema"])))
 
-check("the engine says 11.2.246 or later", E.ENGINE_VERSION >= "aequus-1.2.246", E.ENGINE_VERSION)
+check("the engine says 11.2.246 or later",
+      int(E.ENGINE_VERSION.split("-")[1].split(".")[2]) >= 246, E.ENGINE_VERSION)
 
 print("\n%d of %d checks pass" % (ok[0], ok[1]))
 sys.exit(0 if ok[0] == ok[1] else 1)

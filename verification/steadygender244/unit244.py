@@ -48,7 +48,8 @@ src = open(sys.argv[1] + "/swap_engine.py").read()
 check("the engine itself resets the count on a frame that does not object",
       "_tr0.g_veto_n = 0" in src)
 check("...and still counts up on one that does", "_tr.g_veto_n = _n" in src)
-check("the engine says 11.2.244 or later", E.ENGINE_VERSION >= "aequus-1.2.244", E.ENGINE_VERSION)
+check("the engine says 11.2.244 or later",
+      int(E.ENGINE_VERSION.split("-")[1].split(".")[2]) >= 244, E.ENGINE_VERSION)
 
 print("\n%d of %d checks pass" % (ok[0], ok[1]))
 sys.exit(0 if ok[0] == ok[1] else 1)
