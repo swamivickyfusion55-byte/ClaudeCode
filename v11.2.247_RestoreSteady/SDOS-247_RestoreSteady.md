@@ -63,8 +63,12 @@ Two numbers that looked like findings and were artefacts of the measurement:
 
 * **11.2.246's steadier mask** for a face alone in the frame (`mask_ema_free` 0.20).
 * **The head's turn wired to the main swap paths** (`face._turn_yaw_now` at
-  `core_pipeline:9008` and `:9414`). It was set only in `_reuse_one`, so a job that reuses
-  nothing never reached it. This changes nothing today: the side-profile re-projection is
+  `core_pipeline:9008` and `:9414`). It was set only in `_reuse_one`. CORRECTION (28 Dec): I
+  first wrote that this left `_turn_amount` with nothing to read. That was wrong - it falls back
+  to `track.turn_yaw`, which `_turn_read` does set and which IS declared in `TrackState.__slots__`
+  (I had checked the slots with a regex that truncated the list). The wiring is still worth
+  having, but it was never the reason nothing happened. This changes nothing today: the
+  side-profile re-projection is
   switched **off** (`turn_warp = 0`), as 11.2.231 left it after finding that at 78–86° it moved
   the mouth out of the paint and the mouth vanished. Measured with the flag off: no change.
   If it is ever revisited, prove the mouth survives at 78–86° first — the angle is not the
