@@ -84,3 +84,54 @@ behaviour fault.
 Three version checks compared text rather than numbers and were fixed today; one of them
 (`unit241`) had been failing on every version from 250 on regardless of the code, which would
 have masked a real open-mouth regression.
+
+## Follow-up: the identity gate is NOT the problem, and the warning that pointed at it is wrong
+
+I took the identity gate as the strongest quality lead. Digging in disproved it.
+
+**The embeddings are fine.** The same face scores 0.92-0.99 against itself across frames, real
+photographs and the rendered test head alike, with grain and compression (`idsim.py`). Every
+face in the kiss job had an embedding - none missing (`idprobe.py`: 1104 calls, 0 without).
+
+**Pose costs similarity, but not enough to breach the floor** (`simyaw.py`, true turn from the
+truth file):
+
+| true turn | similarity to the frontal frame |
+|---|---|
+| 0-20 deg | 0.90 |
+| 40-55 deg | 0.59 |
+| 70-85 deg | 0.42 |
+| 85 deg and past | 0.32 - under the 0.38 wall, still over the 0.25 floor |
+
+**And the rejections do not correlate with harm.** Pairing every job the user pasted:
+
+| identity rejections #1 / #2 | outcome |
+|---|---|
+| 1142 / 1077 | balanced, no warning |
+| 976 / 1115 | balanced, no warning |
+| 922 / 1377 | balanced, no warning |
+| **21 / 411** | **LOPSIDED 13 % / 84 %** |
+| **18 / 114** | **LOPSIDED 1 % / 78 %** |
+
+The lopsided jobs have the FEWEST rejections. The correlation runs opposite to my hypothesis.
+
+**What the lopsided jobs really are: the person is not in the video.** From the same logs'
+TIMELINE line:
+
+| painted | person 1 on screen | painted of the frames they WERE recorded on |
+|---|---|---|
+| 13 % | 4 of 28 chunks | 213 of 213 = 100 % |
+| 1 % | 1 of 27 | 21 of 21 = 100 % |
+| 8 % | 3 of 27 | 127 of 127 = 100 % |
+| 33 % | 9 of 25 | 485 of 490 = 99 % |
+
+Whenever person 1 appeared, they were painted. The engine did its job perfectly in all four.
+
+**The defect is the warning itself.** `core_pipeline.py` computes each person's share as
+`painted / total output frames`, so anyone who appears briefly trips it:
+
+    _pcs = {sl: 100.0 * _sp.get(sl, 0) / _outn for sl in _slots_all}
+
+It should divide by the frames the tracker recorded that person on, and warn only when someone
+who WAS present went unpainted. As written it cries wolf on any video where one person appears
+briefly - and it is what sent me down this path.
