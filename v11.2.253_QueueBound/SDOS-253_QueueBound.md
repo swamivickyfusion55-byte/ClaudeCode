@@ -57,5 +57,20 @@ or high-resolution jobs rather than fixing a failure anyone has seen.
 ## Tests
 
 Unit suites on this pack: 252, 236, 246, 244, 243, 242, 241, 239, 234, 232, 231, 223, 209, 204,
-176 all pass. A long-clip memory and timing comparison against 11.2.252 was still running when
-this was packaged and is reported separately.
+176 all pass.
+
+Measured end to end, 600 frames, two faces, 720p, one run each:
+
+| | peak memory | time |
+|---|---|---|
+| 11.2.252 | 3.14 GB | 1305.6 s |
+| the source pack (both queues budgeted) | 2.54 GB | **1459.5 s, +11.8 %** |
+| **11.2.253 (this)** | **2.56 GB, -0.58 GB** | **1319.9 s, +1.1 %** |
+
+So the saving is real and nearly all of it survives, while the 11.8 % slowdown does not: it came
+from budgeting the PROCESSED-frame queue, the half left out here. The +1.1 % is one run against
+one run and is within what run-to-run variation can account for; it has not been shown to be a
+real cost, and it has not been shown to be nothing either.
+
+The job's own line confirms the sizing: `IO-QUEUE: decoded frames capped at 18 (47 MiB of the 48
+MiB allowed, 1280x720); processed frames 240, as before`.
