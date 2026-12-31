@@ -74,7 +74,8 @@ if KW.get("drop"):
             gone = False
             for w_ in who:
                 k5 = _gt[_CUR["idx"], w_] * _CUR["sx"]; fw = 2.6 * float(np.linalg.norm(k5[1] - k5[0]))
-                if float(np.linalg.norm(cxy - k5.mean(axis=0))) < 0.35 * fw:          # (0.75 reached the partner in contact)
+                fw = max(fw, 2.2 * float(np.linalg.norm(k5[3:].mean(axis=0) - k5[:2].mean(axis=0))))      # SDOS-254: a side view's eyes are close together, and nothing was ever dropped
+                if float(np.linalg.norm(cxy - k5.mean(axis=0))) < float(os.environ.get("DROP_R", "0.35")) * fw:          # (0.75 reached the partner in contact)
                     gone = True
             if gone:
                 DROP_STATS[_CUR["idx"]] = DROP_STATS.get(_CUR["idx"], 0) + 1
@@ -297,6 +298,7 @@ src = {0: WORK + "/s0.jpg", 1: WORK + "/s1.jpg"}; shutil.copy(HERE + "/src_a.jpg
 if KW.get("swapsrc") == "1":     # v11.2.212: each person gets the OTHER replacement photo (a swap across genders: the photo's
     shutil.copy(HERE + "/src_b.jpg", src[0]); shutil.copy(HERE + "/src_a.jpg", src[1])   # gender is not the person's)
 if KW.get("one"): src = {0: src[0]}
+if KW.get("only2"): src = {1: src[1]}     # SDOS-254: one replacement photo, sent in slot 2, as in the user's jobs C2851346 / D0E34508
 jid = "BENCH" + LABEL[:3].upper().replace("-", "0")
 if os.environ.get("BENCH_UNIQUE_JID"):
     # parallel runs: the pipeline writes /tmp/result_<jid>.mp4 and /tmp/src_<jid>_N.jpg, so two runs sharing a jid
