@@ -1,0 +1,216 @@
+diff -ru Phoenix_APK_Builder_1.2.77_OneCopy/src/CHANGELOG.md Phoenix_APK_Builder_1.2.78_FindOrFetch/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.77_OneCopy/src/CHANGELOG.md	2026-12-25 15:46:21.238553219 +0000
++++ Phoenix_APK_Builder_1.2.78_FindOrFetch/src/CHANGELOG.md	2026-12-31 16:09:08.894039796 +0000
+@@ -1,3 +1,10 @@
++# v1.2.78 - a finished video whose file is gone from the phone is fetched from its Space again
++
++"Download failed: Failed to determine if primary..." is Android saying that the saved file or its folder was moved, renamed or deleted. The card still said
++DONE, Download could not work and the merge failed for want of that part, with Redo part (rendering it again) as the only way on. Now Download and Merge
++parts first look for the file by its name, then fetch it from the Space, which keeps a finished video 12 hours; the merge follows by itself. If the Space
++no longer has it, the card says so and nothing is rendered again unasked. versionCode 198.
++
+ # v1.2.77 - one copy of each part in your folder
+ 
+ Every "do I have this already?" check asked the phone's media gallery alone, so a file written into a folder chosen with the folder picker was never
+diff -ru Phoenix_APK_Builder_1.2.77_OneCopy/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.77_OneCopy/src/app/build.gradle.kts	2026-12-25 15:46:21.226726633 +0000
++++ Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/build.gradle.kts	2026-12-31 16:09:08.893628736 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 197
+-        versionName = "1.2.77"
++        versionCode = 198
++        versionName = "1.2.78"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ru Phoenix_APK_Builder_1.2.77_OneCopy/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.77_OneCopy/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-25 15:42:15.703590125 +0000
++++ Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-31 16:09:08.870553030 +0000
+@@ -1868,6 +1868,11 @@
+                             val showDelete = item.status in setOf("Lost", "Missing")
+                             when {
+                                 showResume || showRedo -> {
++                                    if (item.status == "Missing" && !item.remoteJobId.isNullOrBlank()) {      // 1.2.78: before rendering it again
++                                        TextButton({ vm.fetchFileAgain(item.id, askAnyway = true) }) {
++                                            Text("Get video again", color = Burgundy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
++                                        }
++                                    }
+                                     if (showResume) {
+                                         TextButton({ vm.retryJob(item.id) }) {
+                                             Text("Resume", color = Burgundy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+diff -ru Phoenix_APK_Builder_1.2.77_OneCopy/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.77_OneCopy/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-25 15:45:00.919357068 +0000
++++ Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-31 16:10:47.496615478 +0000
+@@ -964,6 +964,10 @@
+     // sites (none of these bodies need to suspend while holding it), so one
+     // consistent primitive covers every mutation path without that trap.
+     private val historyLock = Any()
++    /** 1.2.78: finished videos whose file is gone from the phone and that are being fetched from their Space again: card id -> the old address. */
++    private val fetchingAgain = java.util.concurrent.ConcurrentHashMap<String, String>()
++    /** 1.2.78: ...and those the Space no longer has either (not asked again by itself; "Get video again" on the card asks again). */
++    private val notOnSpace = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+     var history by mutableStateOf(loadHistory()); private set
+ 
+     /**
+@@ -2305,6 +2309,9 @@
+      */
+     private fun checkPartFiles(gid: String): List<Int> {
+         val gone = mutableListOf<Int>()
++        // 1.2.78: the newest card of each part is the one the merge uses: an older copy that is gone needs no fetching
++        val used = history.filter { it.groupId == gid && it.kind == "Video" && it.status in setOf("Done", "Missing") }
++            .groupBy { it.partIndex }.values.mapNotNull { l -> l.maxByOrNull { it.createdAt }?.id }.toSet()
+         history.filter { it.groupId == gid && it.kind == "Video" && it.status in setOf("Done", "Missing") && !it.uri.isNullOrBlank() }
+             .forEach { h ->
+                 if (uriReadable(h.uri)) {
+@@ -2314,7 +2321,7 @@
+                 val found = runCatching { existingVideoUri(h.name) }.getOrNull()?.takeIf { uriReadable(it.toString()) }
+                 if (found != null) {
+                     updateHistory(h.id, uri = found.toString(), status = "Done", eta = "Done")
+-                } else {
++                } else if (h.id !in used || !fetchFileAgain(h.id)) {              // 1.2.78: first from the Space, which keeps it 12 hours
+                     updateHistory(h.id, status = "Missing", eta = "File moved or deleted - put it back in Movies/Phoenix, or tap Redo part")
+                     gone.add(h.partIndex + 1)
+                 }
+@@ -2380,6 +2387,14 @@
+         viewModelScope.launch(guard + Dispatchers.IO) {
+             try {
+                 val gone = checkPartFiles(gid)
++                val coming = history.filter { it.groupId == gid && fetchingAgain.containsKey(it.id) && it.uri.isNullOrBlank() }.map { it.partIndex + 1 }.distinct().sorted()
++                if (coming.isNotEmpty()) {                                       // 1.2.78
++                    status = "Part ${coming.joinToString(", ")} is not on this phone any more: getting it from its Space again. " +
++                        (if (options.autoMergeSplits) "The merge starts by itself when it is here." else "Tap Merge parts when it is here.") +
++                        (if (gone.isNotEmpty()) " Part ${gone.joinToString(", ")} needs Redo part." else "")
++                    toast(status)
++                    return@launch
++                }
+                 val plan = SplitLogic.plan(splitParts(), gid)
+                 val n = plan.count
+                 if (gone.isNotEmpty()) {
+@@ -2730,6 +2745,12 @@
+                 val why = r.optJSONObject("error")?.optString("message").orEmpty()
+                 if (code == "not_found") {
+                     notFound++
++                    if (fetchingAgain.containsKey(localId)) {                    // 1.2.78: a finished video being fetched again
++                        if (notFound >= 4) { fetchAgainFailed(localId); return }
++                        updateHistory(localId, eta = "The Space does not show it - asking again ($notFound of 4)")
++                        delay(5_000L)
++                        continue
++                    }
+                     // 1.2.57: the Space answers, but has no such job - after a restart that kept nothing. Waiting
+                     // forever helped nobody: after about 3 minutes the card says so and points at Redo part.
+                     if (notFound >= 12) {
+@@ -2794,6 +2815,7 @@
+             status = "${history.find { it.id == localId }?.spaceLabel ?: "Phoenix"}: $message"
+             when (state.lowercase()) {
+                 "done" -> {
++                    if (!r.optBoolean("download_ready", false) && fetchingAgain.containsKey(localId)) { fetchAgainFailed(localId); return }   // 1.2.78
+                     if (!r.optBoolean("download_ready", false)) throw IllegalStateException("Phoenix completed but no result is ready")
+                     val itemNow = history.find { it.id == localId }
+                     val resultName = partSaveName(jobId, itemNow?.partIndex ?: 0, itemNow?.partCount ?: 1)
+@@ -3266,6 +3288,36 @@
+         return true
+     }
+ 
++    /**
++     * 1.2.78: a finished video whose file was moved or deleted on this phone (the chosen folder renamed, the file cleaned away): get it from
++     * its Space again. False when that cannot be asked (no job number, every Space slot busy, or the Space said before that it is gone).
++     */
++    fun fetchFileAgain(localId: String, askAnyway: Boolean = false): Boolean {
++        val item = history.find { it.id == localId } ?: return false
++        if (fetchingAgain.containsKey(localId)) return true
++        val remoteId = item.remoteJobId
++        if (item.kind != "Video" || item.status !in setOf("Done", "Missing") || remoteId.isNullOrBlank() || item.spaceUrl.isBlank()) return false
++        if (parallelJobs.containsKey(localId) || parallelJobs.size >= MAX_SPACES) return false
++        if (askAnyway) notOnSpace.remove(localId) else if (localId in notOnSpace) return false
++        if (fetchingAgain.putIfAbsent(localId, item.uri.orEmpty()) != null) return true
++        item.groupId?.let { autoMergeTried.remove(it) }                          // the merge that failed for want of this file may run again
++        unmarkSaved(remoteId)
++        updateHistory(localId, uri = "", status = "Downloading", progress = 0.96f, eta = "Its file is not on this phone - getting it from the Space again")
++        status = "Getting ${item.name} from ${item.spaceLabel} again"
++        resumeOne(history.find { it.id == localId } ?: item)
++        return true
++    }
++
++    /** 1.2.78: the Space has no such video any more: say so, and leave the choice to the user (a part is never rendered again by itself here). */
++    private fun fetchAgainFailed(localId: String) {
++        val old = fetchingAgain.remove(localId) ?: return
++        notOnSpace.add(localId)
++        val part = (history.find { it.id == localId }?.partCount ?: 1) > 1
++        updateHistory(localId, uri = old, status = "Missing",
++            eta = "Not on this phone, and its Space no longer has it (kept 12 hours). " + if (part) "Tap Redo part" else "Send the video again")
++        status = "The Space no longer has this video. " + if (part) "Tap Redo part on its card." else "Send the video again."
++    }
++
+     /** 1.2.75: every such card, when the app is opened. */
+     private fun repairDoneWithoutFile() {
+         history.filter { it.kind == "Video" && it.status == "Done" && it.uri.isNullOrBlank() && !it.remoteJobId.isNullOrBlank() }
+@@ -3320,10 +3372,12 @@
+             "${MediaStore.Video.Media.DATE_ADDED} DESC"
+         ) ?: return null
+         q.use { c ->
+-            if (!c.moveToFirst()) return null
+-            val id = c.getLong(0)
+-            return android.content.ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
++            while (c.moveToNext()) {                                             // 1.2.78: the gallery can still list a file that was deleted
++                val u = android.content.ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(0))
++                if (uriReadable(u.toString())) return u
++            }
+         }
++        return null
+     }
+ 
+     private fun persistHistoryNow() {
+@@ -3442,7 +3496,21 @@
+         viewModelScope.launch(guard + Dispatchers.IO) {
+             try {
+                 val resolver = getApplication<Application>().contentResolver
+-                val sourceUri = Uri.parse(sourceUriString)
++                // 1.2.78: the file may have been moved or deleted since (Android's own message for it: "Failed to determine if primary: ...")
++                var fromUri: String = sourceUriString
++                if (!uriReadable(fromUri)) {
++                    val found = runCatching { existingVideoUri(item.name) }.getOrNull()
++                    if (found == null) {
++                        val asked = fetchFileAgain(item.id, askAnyway = true)
++                        if (!asked) updateHistory(item.id, eta = "File moved or deleted on this phone")
++                        toast(if (asked) "This file was moved or deleted on the phone. Getting it from the Space again..."
++                              else "This file was moved or deleted on the phone, and the Space cannot be asked right now (jobs running?). Try again later.")
++                        return@launch
++                    }
++                    fromUri = found.toString()
++                    updateHistory(item.id, uri = fromUri)
++                }
++                val sourceUri = Uri.parse(fromUri)
+                 val values = ContentValues().apply {
+                     put(MediaStore.Downloads.DISPLAY_NAME, item.name)
+                     put(MediaStore.Downloads.MIME_TYPE, "video/mp4")
+@@ -3451,10 +3519,15 @@
+                 }
+                 val destUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                     ?: throw IllegalStateException("Could not create a download entry")
+-                resolver.openInputStream(sourceUri)?.use { input ->
+-                    resolver.openOutputStream(destUri)?.use { output -> input.copyTo(output) }
+-                        ?: throw IllegalStateException("Could not write the download")
+-                } ?: throw IllegalStateException("Could not read the saved video")
++                try {
++                    resolver.openInputStream(sourceUri)?.use { input ->
++                        resolver.openOutputStream(destUri)?.use { output -> input.copyTo(output) }
++                            ?: throw IllegalStateException("Could not write the download")
++                    } ?: throw IllegalStateException("Could not read the saved video")
++                } catch (e: Throwable) {
++                    runCatching { resolver.delete(destUri, null, null) }          // 1.2.78: no half-written entry is left in Downloads
++                    throw e
++                }
+                 resolver.update(destUri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+                 status = "Saved to Downloads/Phoenix — ${item.name}"
+                 toast("Downloaded to Downloads/Phoenix: ${item.name}")
+@@ -3862,6 +3935,7 @@
+                 }
+             } finally {
+                 parallelJobs.remove(item.id)
++                if (history.firstOrNull { it.id == item.id }?.status == "Done") { fetchingAgain.remove(item.id); notOnSpace.remove(item.id) }     // 1.2.78
+                 // 1.2.70: a resumed job that really ended drops its kept inputs (a lost one was copied first); not on app close
+                 val st = history.firstOrNull { it.id == item.id }?.status
+                 if (st in KEPT_INPUTS_DONE) runCatching { File(keptJobsDir(), item.id).deleteRecursively() }

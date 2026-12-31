@@ -1,0 +1,17 @@
+PASS the user's case: part 2's file is gone - the merge asks the Space for it
+PASS ...says so in plain words
+PASS ...tapping Merge parts again meanwhile does not ask twice
+PASS ...it arrives: merged by itself, once
+PASS Download on such a card: fetched again, no Android message
+PASS ...no empty entry left in Downloads
+PASS ...and then merged
+PASS the file was only moved: found by its name, merged at once, nothing fetched
+PASS the Space no longer has it: the card says Missing, Redo part is the user's choice
+PASS ...and it is not asked for again and again
+PASS ...unless Get video again is tapped
+PASS two parts gone: waits for both
+PASS ...then merged once
+PASS a file that is there: downloaded as before
+PASS all parts there: merged as before
+PASS every Space slot busy: told to try later, card stays
+0 failed
