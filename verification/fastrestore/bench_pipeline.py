@@ -307,7 +307,7 @@ if os.environ.get("BENCH_UNIQUE_JID"):
 cp.jobs[jid] = dict(status="processing", progress=0, message="Queued", result_path=None, created_at=time.time(), cancel=False, eta_seconds=None, session_id="bench")
 cfg = dict(max_seconds=int(KW.get("secs", 360)), fps=int(KW.get("fps", 30)), resolution=KW.get("res", "720p (HD)"), quality=KW.get("quality", "Ultra"),
            enhancer=KW.get("enh", "Cinematic (clarity + smooth)"), enhance_scope=KW.get("scope", "all"), refs=[], swap_n=KW.get("swap_n", "1"),
-           det_n=KW.get("det_n", "1"), det_int=int(KW.get("det_int", 4)), password="", trim_start=0.0, trim_end=100.0,
+           det_n=KW.get("det_n", "1"), det_int=int(KW.get("det_int", 4)), password=KW.get("pw", ""), trim_start=0.0, trim_end=100.0,
            face_mode=KW.get("face_mode", "2 faces"), device_mode="cpu", use_gpu=False, smooth_motion=KW.get("smooth", "Fast (blend)"))
 if KW.get("refs"):             # v11.2.207: Detect-frame pictures, one image path per slot ("-" = none), as the app sends them
     _rf = []

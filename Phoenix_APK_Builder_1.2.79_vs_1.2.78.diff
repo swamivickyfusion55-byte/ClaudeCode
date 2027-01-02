@@ -1,0 +1,123 @@
+diff -ru Phoenix_APK_Builder_1.2.78_FindOrFetch/src/CHANGELOG.md Phoenix_APK_Builder_1.2.79_Glasses3D/src/CHANGELOG.md
+--- Phoenix_APK_Builder_1.2.78_FindOrFetch/src/CHANGELOG.md	2026-12-31 16:09:08.894039796 +0000
++++ Phoenix_APK_Builder_1.2.79_Glasses3D/src/CHANGELOG.md	2027-01-02 06:32:42.761343739 +0000
+@@ -1,3 +1,8 @@
++# v1.2.79 - 3D for glasses
++
++Three new choices under 3D effect (Ultra): red-cyan (any screen), side by side and top and bottom (3D TV / VR headset). They need Space v11.2.256; an
++older Space ignores them and makes an ordinary video. The AI scene depth can be switched on with them. versionCode 199.
++
+ # v1.2.78 - a finished video whose file is gone from the phone is fetched from its Space again
+ 
+ "Download failed: Failed to determine if primary..." is Android saying that the saved file or its folder was moved, renamed or deleted. The card still said
+diff -ru Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/build.gradle.kts Phoenix_APK_Builder_1.2.79_Glasses3D/src/app/build.gradle.kts
+--- Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/build.gradle.kts	2026-12-31 16:09:08.893628736 +0000
++++ Phoenix_APK_Builder_1.2.79_Glasses3D/src/app/build.gradle.kts	2027-01-02 06:32:42.761132378 +0000
+@@ -13,8 +13,8 @@
+         applicationId = "com.swamitech.phoenix2"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 198
+-        versionName = "1.2.78"
++        versionCode = 199
++        versionName = "1.2.79"
+         // 1.2.56: 64-bit ARM phones only. The APK carried four copies of ONNX Runtime and the native lib (arm64, armv7,
+         // x86, x86_64); three were never used on a phone, and the 92 MB download kept breaking off half way - a cut-off
+         // APK is what the phone calls "package appears to be invalid".
+diff -ru Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt Phoenix_APK_Builder_1.2.79_Glasses3D/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt
+--- Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2026-12-31 16:09:08.870553030 +0000
++++ Phoenix_APK_Builder_1.2.79_Glasses3D/src/app/src/main/java/com/swamitech/phoenix/MainActivity.kt	2027-01-02 06:32:42.761029009 +0000
+@@ -694,7 +694,7 @@
+         }
+         // 1.2.66: the 3D look - offered with Ultra only (Space v11.2.217+)
+         if (vm.options.quality == "Ultra") {
+-            Dropdown("3D effect (no glasses)", PhoenixViewModel.EFFECT_3D_CHOICES, vm.options.effect3d) { v ->
++            Dropdown("3D effect", PhoenixViewModel.EFFECT_3D_CHOICES, vm.options.effect3d) { v ->
+                 vm.updateOptions { it.copy(effect3d = v) }
+             }
+             if (vm.options.effect3d != "None") {
+@@ -702,7 +702,7 @@
+                 Dropdown("3D strength", PhoenixViewModel.EFFECT_3D_STRENGTHS, vm.options.effect3dStrength) { v ->
+                     vm.updateOptions { it.copy(effect3dStrength = v) }
+                 }
+-                if (vm.options.effect3dStrength == "Extra strong") {
++                if (vm.options.effect3dStrength == "Extra strong" && !PhoenixViewModel.effect3dGlasses(vm.options.effect3d)) {
+                     Text(
+                         "Extra strong: twice the sway, a slow push in and out, and a wider soft band around the people so the background " +
+                             "stretches as gently as with Strong (no ghost shapes). Needs Space v11.2.225 or newer.",
+@@ -722,8 +722,8 @@
+                         color = Muted, fontSize = 11.sp
+                     )
+                 }
+-                // 1.2.71: the AI scene depth, with the effects that move (Space v11.2.224+)
+-                if (PhoenixViewModel.effect3dMoves(vm.options.effect3d)) {
++                // 1.2.71: the AI scene depth, with the effects that move (Space v11.2.224+); 1.2.79: and with 3D glasses
++                if (PhoenixViewModel.effect3dMoves(vm.options.effect3d) || PhoenixViewModel.effect3dGlasses(vm.options.effect3d)) {
+                     Row(
+                         Modifier.fillMaxWidth(),
+                         horizontalArrangement = Arrangement.SpaceBetween,
+@@ -736,7 +736,7 @@
+                         )
+                     }
+                     Text(
+-                        "An AI depth model gives every object its own depth: a table or a chair moves more than the wall behind it. " +
++                        "An AI depth model gives every object its own depth: a table or a chair stands apart from the wall behind it. " +
+                             "About 0.3 s more per frame. Needs Space v11.2.225 or newer (224 shows ghost shapes beside the people).",
+                         color = Muted, fontSize = 11.sp
+                     )
+@@ -747,7 +747,18 @@
+                         vm.updateOptions { it.copy(effect3dBlur = v) }
+                     }
+                 }
+-                Text(
++                if (PhoenixViewModel.effect3dGlasses(vm.options.effect3d)) Text(
++                    when (vm.options.effect3d) {
++                        "3D glasses: red-cyan (any screen)" -> "For red-cyan paper glasses: red lens on the LEFT eye. Works on a phone, a tablet or any screen. " +
++                            "Without the glasses the video looks tinted with coloured edges - that is how it should look."
++                        "3D glasses: side by side (3D TV / VR)" -> "Two pictures next to each other, for a 3D TV, projector or VR headset. " +
++                            "Set the TV or player to 'side by side' if it does not switch by itself. On a phone without a headset you see two pictures."
++                        else -> "Two pictures one above the other, for a 3D TV or projector. Set the TV or player to 'top and bottom' " +
++                            "if it does not switch by itself."
++                    } + " The people stand at the screen and the background lies behind it. Stronger = more depth; if your eyes tire, use Subtle. " +
++                        "Added after the swap; needs Space v11.2.256 or newer (an older Space makes an ordinary video).",
++                    color = Muted, fontSize = 11.sp
++                ) else Text(
+                     when (vm.options.effect3d) {
+                         "Pop-out frame" -> "Two thin white bars stand over the video; the people are drawn in front of them, so they seem to step out of the screen."
+                         "Depth motion" -> "The view sways gently; the people move against the background, as in a 3D scene."
+diff -ru Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt Phoenix_APK_Builder_1.2.79_Glasses3D/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt
+--- Phoenix_APK_Builder_1.2.78_FindOrFetch/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2026-12-31 16:10:47.496615478 +0000
++++ Phoenix_APK_Builder_1.2.79_Glasses3D/src/app/src/main/java/com/swamitech/phoenix/PhoenixViewModel.kt	2027-01-02 06:32:42.760225199 +0000
+@@ -69,9 +69,12 @@
+         }
+         private const val SOFT_TRIES = 5                      // 1.2.74: 5 tries, a minute apart
+         fun effect3dMoves(choice: String) = choice == "Depth motion" || choice == "Pop-out + depth motion" || choice == "Depth look + motion (no bars)"
++        /** 1.2.79: the choices made for 3D glasses - two views, one per eye (Space v11.2.256+). */
++        fun effect3dGlasses(choice: String) = choice.startsWith("3D glasses")
+         val EFFECT_3D_BLURS = listOf("None", "Light", "Normal")            // 1.2.69: the depth look's background blur
+         val EFFECT_3D_CHOICES = listOf("None", "Depth look (no bars)", "Depth look + motion (no bars)", "Depth motion",
+-            "Pop-out frame", "Pop-out + depth motion")     // 1.2.67: the depth looks, without bars
++            "Pop-out frame", "Pop-out + depth motion",     // 1.2.67: the depth looks, without bars
++            "3D glasses: red-cyan (any screen)", "3D glasses: side by side (3D TV / VR)", "3D glasses: top and bottom (3D TV)")   // 1.2.79
+         const val MAX_SPACES = 21
+         /** 1.2.59: video uploads running at the same time (each to its own Space). */
+         const val VIDEO_UPLOADS_AT_ONCE = 3
+@@ -3149,6 +3152,9 @@
+         "Pop-out + depth motion" -> "popout_depth"
+         "Depth look (no bars)" -> "look"                      // 1.2.67 (Space v11.2.218+)
+         "Depth look + motion (no bars)" -> "look_depth"
++        "3D glasses: red-cyan (any screen)" -> "anaglyph"     // 1.2.79 (Space v11.2.256+)
++        "3D glasses: side by side (3D TV / VR)" -> "sbs"
++        "3D glasses: top and bottom (3D TV)" -> "tb"
+         else -> null
+     }
+ 
+@@ -3187,7 +3193,7 @@
+             put("effect_3d_strength", options.effect3dStrength.lowercase())      // 1.2.68 (an older Space ignores it)
+             put("effect_3d_blur", options.effect3dBlur.lowercase())              // 1.2.69 (used by the depth look only)
+             // 1.2.71: the AI scene depth (Space v11.2.224+; an older Space ignores it), with the motion effects only
+-            put("effect_3d_ai", if (options.effect3dAi && effect3dMoves(options.effect3d)) "on" else "off")
++            put("effect_3d_ai", if (options.effect3dAi && (effect3dMoves(options.effect3d) || effect3dGlasses(options.effect3d))) "on" else "off")
+             // 1.2.73: sway (as before) or camera orbit, with the motion effects only (an older Space ignores it)
+             put("effect_3d_motion", if (effect3dMoves(options.effect3d) && options.effect3dMotion.startsWith("Camera")) "orbit" else "sway")
+         }
