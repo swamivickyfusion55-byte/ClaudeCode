@@ -8,7 +8,7 @@ def _fr1(records, g, *a, **k):              # (the carries call it with a memory
 cp._front_relations = _fr1
 _ru0 = cp._reuse_one
 def _ru1(work, orig, rec, quality, **kw):
-    t = rec.get("track"); _cur[0] = dict(g=_gn[0], slot=int(getattr(t, "slot", -1)), alpha=float(rec["alpha"]), det=bool(rec.get("det")), yaw=rec.get("turn_yaw"),
+    t = rec.get("track"); _cur[0] = dict(g=_gn[0], slot=int(getattr(t, "slot", -1)), alpha=float(rec["alpha"]), det=bool(rec.get("det")), yaw=rec.get("turn_yaw"), gap=rec.get("eye_gap"),
         tw=rec.get("turn_w"), partners=len(kw.get("partners") or []), rivals=len(kw.get("rivals") or []), hid=bool(rec.get("hid")), bbox=[round(float(v), 1) for v in rec["bbox"]],
         kps=np.asarray(rec["kps"], float).round(1).tolist())
     st0 = dict(getattr(swap_engine, "TURNWARP_STATS", {})); r = _ru0(work, orig, rec, quality, **kw); st1 = getattr(swap_engine, "TURNWARP_STATS", {})

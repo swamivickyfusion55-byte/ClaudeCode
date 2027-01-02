@@ -366,10 +366,10 @@ _P = {
     # places at about 95 deg - upright, tilted or lying alike; the box and the nose offset above said nothing on a tilted head (0 = 11.2.258)
     "turn_gap": 1,
     "turn_gap_read": 65.0,           # ... looked at from this reading of the 3D model on (deg)
-    "turn_gap_away": -0.01,          # ... the eyes changed over by this much (share of the eyes-to-mouth height): turned past profile
+    "turn_gap_away": -0.06,          # ... the eyes changed over by this much (share of the eyes-to-mouth height): turned past profile
     "turn_gap_back": 0.05,           # ... and clearly apart again from this on (about 88 deg); between the two it stays as it was
-    "turn_gap_contact": -0.04,       # ... beside another face (a kiss, a hug) only this clear a reading counts (the rule stands aside there otherwise)
-    "turn_gap_twice": 0.15,          # ... under this the mirrored crop is read, too, and the mean taken (the detector's left and right differ by 0.03)
+    "turn_gap_contact": -0.06,       # ... beside another face (a kiss, a hug) this is the only thing that counts (the rule stands aside there otherwise); lowest in two kisses: +0.03
+    "turn_gap_twice": 0.15,          # ... under this it is read on two crops and both mirrored, and the mean taken (one reading swings by 0.05 and more)
     "turn_win": 0.15,                # v11.2.254: 0.30 before (it saw the turn 0.3 s ahead and faded a face still in full profile) ... readings from this long before to this long after the frame (s)
     "turn_xfade": 0.27,              # ... each change is one cross-fade this long (s)
     "turn_ema_up": 0.70,             # smoothing on the track: a reading more turned than the last counts this much...
@@ -4969,17 +4969,13 @@ EYEGAP_STATS = {"read": 0, "crops": 0, "missed": 0}
 
 def eye_gap(img, face, det):
     """v11.2.259 (SDOS-259): how far apart the eyes of a face in a far side view still are: the right eye's place beside the left one's, along the face's own cross direction, in
-    eyes-to-mouth heights - 0.5 at 50 deg of turn, 0.3 at 65, 0.1 at 80, 0.04 at 90, 0 at about 95, then below 0: the far eye is out of sight and the near one goes.
+    eyes-to-mouth heights - 0.5 at 50 deg of turn, 0.3 at 65, 0.1 at 80, 0.03 at 90, -0.1 and less past 95: the far eye is out of sight and the near one goes.
     Read on a crop turned upright (``det``: the detector), whatever the tilt. None: no reading."""
     try:
         k = np.asarray(face.kps, np.float32).reshape(-1, 2)
         b = np.asarray(face.bbox, np.float32).reshape(-1)[:4]
-        A = upright_affine(k, b, max_side=320, grow=2.9, force=True)
-        if A is None or det is None:
+        if det is None:
             return None
-        M, S = A
-        roi = cv2.warpAffine(img, M, (S, S), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        q = k @ M[:, :2].T + M[:, 2]
 
         def read(pic, c):
             EYEGAP_STATS["crops"] += 1
@@ -4997,11 +4993,20 @@ def eye_gap(img, face, det):
             h = float(np.linalg.norm(up))
             return None if h < 4.0 else float((p[1] - p[0]) @ (np.array([-up[1], up[0]], np.float32) / h)) / h
 
-        c = q.mean(0)
-        g = read(roi, c)
-        if g is None or g < float(_P.get("turn_gap_twice", 0.15)):
-            g2 = read(np.ascontiguousarray(roi[:, ::-1]), np.array([S - 1 - c[0], c[1]], np.float32))
-            g = g2 if g is None else (g if g2 is None else 0.5 * (g + g2))
+        got = []
+        for grow in (2.2, 1.9):                                 # (the whole head's box times this: a wider crop halves the signal)
+            A = upright_affine(k, b, max_side=320, grow=grow, force=True)
+            if A is None:
+                continue
+            M, S = A
+            roi = cv2.warpAffine(img, M, (S, S), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            c = k.mean(0) @ M[:, :2].T + M[:, 2]
+            got.append(read(roi, c))
+            if len(got) == 1 and got[0] is not None and got[0] >= float(_P.get("turn_gap_twice", 0.15)):
+                break                                            # (clearly in view)
+            got.append(read(np.ascontiguousarray(roi[:, ::-1]), np.array([S - 1 - c[0], c[1]], np.float32)))
+        got = [v for v in got if v is not None]
+        g = float(np.mean(got)) if got else None
         EYEGAP_STATS["missed" if g is None else "read"] += 1
         return g
     except Exception:
