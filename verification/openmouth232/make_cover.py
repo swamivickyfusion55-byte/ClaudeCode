@@ -4,7 +4,9 @@ face, o = the thing in front, kps."""
 import sys, os, math, subprocess, numpy as np, cv2
 sys.path.insert(0, "/home/user/ClaudeCode/verification/fastrestore"); from head3d import Head
 OUT = sys.argv[1]; KW = dict(a.split("=", 1) for a in sys.argv[2:]); N = int(KW.get("frames", 70)); YAW = float(KW.get("yaw", 10)); LT = float(KW.get("light", 1)); KIND = KW.get("kind", "arm"); COL = np.float32([float(v) for v in KW.get("col", "150,172,212").split(",")]); W, H = 1280, 720; S = "/tmp/claude-0/s/646435861116/scratchpad"
-bg = cv2.GaussianBlur(cv2.resize(cv2.imread(S + "/t1.jpg"), (W, H)), (0, 0), 18); h = Head("/tmp/claude-0/head3d/LeePerrySmith.glb", "/tmp/claude-0/head3d/Map-COL.jpg"); C0, HP = (640, 400), 700
+bg = cv2.GaussianBlur(cv2.resize(cv2.imread(S + "/t1.jpg"), (W, H)), (0, 0), 18)
+if "plain" in KW: bg[:] = (96, 104, 92)        # SDOS-259: plain=1: nothing in the background a detector could take for a person
+h = Head("/tmp/claude-0/head3d/LeePerrySmith.glb", "/tmp/claude-0/head3d/Map-COL.jpg"); C0, HP = (640, 400), 700
 from insightface.app import FaceAnalysis
 fa = FaceAnalysis(name="buffalo_l", allowed_modules=["detection", "landmark_2d_106"], providers=["CPUExecutionProvider"]); fa.prepare(ctx_id=-1, det_size=(640, 640))
 im, cov, idb = h.render(0, 0, 0, W, H, C0, HP, bg); f = max(fa.get(im), key=lambda q: q.det_score); D = 4 * h.h; fo = HP * D / h.h
@@ -16,7 +18,7 @@ def frame(i):
     # v11.2.245: SWEEP turns the head properly. Every clip until now moved it +-5 deg, which is why no measurement here
     # could ever see what a rule that damps rotation costs on a head that really turns.
     _sw, _rs = float(KW.get("sweep", 5)), float(KW.get("rollsweep", 3))
-    yw, pt, rl = YAW + _sw * math.sin(i / 16.0), 3 * math.sin(i / 21.0) + float(KW.get("pitch", 0)) * (0.5 - 0.5 * math.cos(2 * math.pi * i / float(KW.get("pper", 70)))), _rs * math.sin(i / 25.0); _mv = float(KW.get("move", 0)); c = (640 + 14 * math.sin(i / 19.0) + _mv * math.sin(i / 8.0), 400 + 0.5 * _mv * math.sin(i / 5.5)); r, _, ib = h.render(yw, pt, rl, W, H, c, HP, bg); q = h.project(K3, yw, pt, rl, W, H, c, HP); face = (ib >= 0) & FT[np.clip(ib, 0, None)]
+    yw, pt, rl = YAW + _sw * math.sin(i / 16.0), 3 * math.sin(i / 21.0) + float(KW.get("pitch", 0)) * (0.5 - 0.5 * math.cos(2 * math.pi * i / float(KW.get("pper", 70)))), _rs * math.sin(i / 25.0) + float(KW.get("roll", 0)); _mv = float(KW.get("move", 0)); c = (640 + 14 * math.sin(i / 19.0) + _mv * math.sin(i / 8.0), 400 + 0.5 * _mv * math.sin(i / 5.5)); r, _, ib = h.render(yw, pt, rl, W, H, c, HP, bg); q = h.project(K3, yw, pt, rl, W, H, c, HP); face = (ib >= 0) & FT[np.clip(ib, 0, None)]
     s = np.clip((i - 8) / 14.0, 0, 1) * np.clip((N - 6 - i) / 12.0, 0, 1); s = s * s * (3 - 2 * s); m_ = q[3:].mean(0); e_ = q[:2].mean(0); fh = np.linalg.norm(m_ - e_); sl = 0.16 * fh * math.sin(i / 7.0)                       # comes in, slides to and fro
     if "per" in KW: s = 0.5 - 0.5 * math.cos(2 * math.pi * i / float(KW["per"]))             # SDOS-255: per=: the object crosses the face and leaves again every so many frames
     if KIND == "none": m = np.zeros((H, W), bool); col = np.zeros((H, W, 3), np.float32)
