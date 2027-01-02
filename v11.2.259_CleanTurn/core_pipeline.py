@@ -3783,10 +3783,10 @@ def _turn_gate(slot, g, timeline, fps, stay=False):
             # v11.2.259 (SDOS-259): beside another person the rule stood aside altogether, and an eye was painted on the cheek of a head turned away. The eyes' gap
             # can be trusted there, when it is clear; nothing else is asked
             e = [float(r["eye_gap"]) for gg, r in timeline if abs(int(gg) - int(g)) <= w and r.get("det") and r.get("eye_gap") is not None]
-            share = (sum(1 for q in e if q <= float(P.get("turn_gap_contact", -0.04))) / float(len(e))) if e else None
+            share = (sum(1 for q in e if q <= float(P.get("turn_gap_contact", -0.06))) / float(len(e))) if e else None
             st = _TURN_GATE.get(slot)
-            if share is not None and (share >= float(P.get("turn_vote_away", 0.65)) or (st is not None and st[0] and share > 0.0)):
-                stay = False
+            if share is not None and (share >= float(P.get("turn_vote_away", 0.65)) or (st is not None and st[0] and sum(1 for q in e if q >= float(P.get("turn_gap_back", 0.05))) < 2)):
+                stay = False                                          # (back only on two readings that say so)
                 v, share = [True], 1.0
             elif share is None and st is not None and st[0] and len(st) > 3 and int(g) - st[3] <= int(round(1.5 * float(fps))):
                 stay = False                                          # (turned away and out of the detector's sight: as it was, for a while)
@@ -3799,7 +3799,7 @@ def _turn_gate(slot, g, timeline, fps, stay=False):
         elif share is not None:
             if not st[0] and share >= float(P.get("turn_vote_away", 0.65)):
                 st[0] = True
-            elif st[0] and share <= float(P.get("turn_vote_back", 0.35)):
+            elif st[0] and share <= float(P.get("turn_vote_back", 0.35)) and (v.count(False) >= 2 or not bool(int(P.get("turn_gap", 1)))):    # v11.2.259: two, not one
                 st[0] = False
         step = max(1, int(g) - st[2]) / max(1.0, float(fps) * float(P.get("turn_xfade", 0.27)))
         st[1] = max(0.0, st[1] - step) if st[0] else min(1.0, st[1] + step)

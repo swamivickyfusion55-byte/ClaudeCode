@@ -19,5 +19,6 @@ x = np.array(run([gap(x) + n for x, n in zip(r.uniform(93, 97, 300), r.normal(0,
 ok("one wrong reading does nothing", min(run([.2] * 30 + [-.1] + [.2] * 30)) > .999); ok("a kiss (gaps 0.03-0.3): painted throughout", min(run([.3, .1, .03, .05, .04, .15] * 20, stay=True)) > .999)
 ok("beside another person, truly turned away: fades", run([.2] * 20 + [-.10] * 40, stay=True)[-1] < .02); ok("...and back again", run([.2] * 20 + [-.10] * 40 + [.1] * 30, stay=True)[-1] > .999)
 ok("lost by the detector while away: stays away", run([.2] * 20 + [-.10] * 30 + ["lost"] * 30)[-1] < .02); ok("lost in profile (behind something): stays painted", min(run([.08] * 30 + ["lost"] * 40)) > .999)
+for c in (False, True): ok("turned away%s: one stray reading does not bring it back" % (" beside another person" if c else ""), max(run([.2] * 20 + [-.10] * 30 + [.06] + [-.10] * 30, stay=c)[45:]) < .02)
 P["turn_gap"] = 0; ok("turn_gap 0: the old rule is asked", cp._turned_away(rec(-.1)) == cp._turned_away(rec(None))); P["turn_gap"] = 1
 print("%d check(s) failed" % bad if bad else "all checks passed"); sys.exit(bool(bad))
