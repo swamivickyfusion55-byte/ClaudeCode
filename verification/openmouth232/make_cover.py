@@ -16,11 +16,12 @@ def frame(i):
     # v11.2.245: SWEEP turns the head properly. Every clip until now moved it +-5 deg, which is why no measurement here
     # could ever see what a rule that damps rotation costs on a head that really turns.
     _sw, _rs = float(KW.get("sweep", 5)), float(KW.get("rollsweep", 3))
-    yw, pt, rl = YAW + _sw * math.sin(i / 16.0), 3 * math.sin(i / 21.0), _rs * math.sin(i / 25.0); c = (640 + 14 * math.sin(i / 19.0), 400); r, _, ib = h.render(yw, pt, rl, W, H, c, HP, bg); q = h.project(K3, yw, pt, rl, W, H, c, HP); face = (ib >= 0) & FT[np.clip(ib, 0, None)]
+    yw, pt, rl = YAW + _sw * math.sin(i / 16.0), 3 * math.sin(i / 21.0) + float(KW.get("pitch", 0)) * (0.5 - 0.5 * math.cos(2 * math.pi * i / float(KW.get("pper", 70)))), _rs * math.sin(i / 25.0); _mv = float(KW.get("move", 0)); c = (640 + 14 * math.sin(i / 19.0) + _mv * math.sin(i / 8.0), 400 + 0.5 * _mv * math.sin(i / 5.5)); r, _, ib = h.render(yw, pt, rl, W, H, c, HP, bg); q = h.project(K3, yw, pt, rl, W, H, c, HP); face = (ib >= 0) & FT[np.clip(ib, 0, None)]
     s = np.clip((i - 8) / 14.0, 0, 1) * np.clip((N - 6 - i) / 12.0, 0, 1); s = s * s * (3 - 2 * s); m_ = q[3:].mean(0); e_ = q[:2].mean(0); fh = np.linalg.norm(m_ - e_); sl = 0.16 * fh * math.sin(i / 7.0)                       # comes in, slides to and fro
+    if "per" in KW: s = 0.5 - 0.5 * math.cos(2 * math.pi * i / float(KW["per"]))             # SDOS-255: per=: the object crosses the face and leaves again every so many frames
     if KIND == "none": m = np.zeros((H, W), bool); col = np.zeros((H, W, 3), np.float32)
     elif KIND == "arm":                                                                                                    # lies across the cheek and the mouth's corner, from the lower right
-        p0 = np.float32([m_[0] + 0.25 * fh + (1 - s) * 3.4 * fh, m_[1] - 0.15 * fh + sl]); u = np.float32([math.cos(.55), math.sin(.55)]); ha = 0.42 * fh; al = (XX - p0[0]) * u[0] + (YY - p0[1]) * u[1]; ac = -(XX - p0[0]) * u[1] + (YY - p0[1]) * u[0]
+        p0 = np.float32([m_[0] + 0.25 * fh + (1 - s) * 3.4 * fh, m_[1] - 0.15 * fh + sl]); u = np.float32([math.cos(.55), math.sin(.55)]); ha = 0.42 * fh * float(KW.get("big", 1)); al = (XX - p0[0]) * u[0] + (YY - p0[1]) * u[1]; ac = -(XX - p0[0]) * u[1] + (YY - p0[1]) * u[0]
         d = np.where(al < 0, np.hypot(al, ac), np.abs(ac)); m = d < ha; sh = 0.55 + 0.5 * np.sqrt(np.clip(1 - (d / ha) ** 2, 0, 1)); col = COL * sh[..., None] + np.roll(tex, (int(p0[1]), int(p0[0])), (0, 1))[..., None]
     elif KIND == "hair":                                                                                                 # a curtain over one side of the face, its edge uneven
         x0 = m_[0] + 0.30 * fh + (1 - s) * 2.6 * fh + sl + 10 * np.sin(YY / 37.0 + i / 9.0) + 5 * np.sin(YY / 11.0); m = (XX > x0) & (XX < x0 + 2.4 * fh) & (YY > e_[1] - 2.2 * fh) & (YY < m_[1] + 1.8 * fh); col = np.float32([28, 34, 48]) + np.clip(np.roll(strand, int(x0.mean()), 1), -18, 60)[..., None] * np.float32([.6, .8, 1.0])
@@ -41,9 +42,15 @@ def frame(i):
         c1 = np.float32([m_[0] + 1.15 * fh + (1 - s) * 3.2 * fh + sl, m_[1] - 0.2 * fh]); d = np.hypot((XX - c1[0]) / (1.15 * fh), (YY - c1[1]) / (1.6 * fh)); m = d < 1; col = (np.float32([30, 38, 55]) + np.clip(np.roll(strand, int(c1[0]), 1), -18, 50)[..., None]) * (0.6 + 0.5 * np.sqrt(np.clip(1 - d * d, 0, 1)))[..., None]
     a = cv2.GaussianBlur(m.astype(np.float32), (3, 3), .8)[..., None]; r = r * (1 - a) + np.clip(col, 0, 255) * a; im = np.clip(r * LT + np.random.default_rng(i).normal(0, 2.5 if LT == 1 else 4, r.shape), 0, 255).astype(np.uint8); hf = lambda z: cv2.resize(z.astype(np.uint8) * 255, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
     return im, q, hf(face & ~m), hf(m), (yw, pt, rl)
+def lie(r):
+    # SDOS-255: lie=1: the whole picture turned a quarter, as for somebody lying on their side (the truth with it)
+    im, q, a, o, pose = r; im, a, o = (np.ascontiguousarray(np.rot90(x)) for x in (im, a, o)); q = np.stack([q[:, 1], W - 1 - q[:, 0]], 1)
+    return im, q, a, o, pose
 if __name__ == "__main__":
-    import multiprocessing as mp; cv2.setNumThreads(1); tmp = OUT + ".avi"; vw = cv2.VideoWriter(tmp, cv2.VideoWriter_fourcc(*"MJPG"), 30, (W, H)); G = []
+    import multiprocessing as mp; cv2.setNumThreads(1); tmp = OUT + ".avi"; LIE = KW.get("lie") == "1"; vw = cv2.VideoWriter(tmp, cv2.VideoWriter_fourcc(*"MJPG"), 30, (H, W) if LIE else (W, H)); G = []
     with mp.get_context("fork").Pool(int(KW.get("procs", 2))) as pool:
-        for r in pool.imap(frame, range(N), chunksize=2): vw.write(r[0]); G.append(r[1:])
+        for r in pool.imap(frame, range(N), chunksize=2):
+            r = lie(r) if LIE else r
+            vw.write(r[0]); G.append(r[1:])
     vw.release(); subprocess.run(["/tmp/claude-0/bin/ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-vf", "gblur=sigma=0.8", "-c:v", "libx264", "-crf", "26", "-pix_fmt", "yuv420p", OUT], check=True); os.remove(tmp)
     np.savez_compressed(OUT[:-4] + "_gt.npz", kps=np.array([g[0] for g in G])[:, None], a=np.array([g[1] for g in G])[:, None], o=np.array([g[2] for g in G]), yaw=np.zeros((N, 1)), pose=np.array([g[3] for g in G])); print("done", OUT)
